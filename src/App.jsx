@@ -63,6 +63,8 @@ function Viewer({apiRef,onSelection,onObjects,onScene,onProperties,onHistory}){
    remove:()=>{if(selected){transform.detach();group.remove(selected);/* Keep shared geometry and materials alive for undo history. */select(null);onObjects(group.children.length);onScene(group.children.map(o=>({name:o.name,id:o.uuid})));pushHistory();}},
    color:c=>{if(selected){selected.traverse(n=>{if(n.isMesh){if(Array.isArray(n.material))n.material.forEach(m=>m.color?.set(c));else n.material?.color?.set(c);}});publishProperties();pushHistory();}},
    rotate:()=>{if(selected){selected.rotation.y+=Math.PI/4;publishProperties();pushHistory();}},
+   rotateBy:degrees=>{if(selected&&Number.isFinite(Number(degrees))){selected.rotation.y+=THREE.MathUtils.degToRad(Number(degrees));publishProperties();pushHistory();}},
+   moveSelected:(x,y,z)=>{if(selected&&[x,y,z].every(v=>Number.isFinite(Number(v)))){selected.position.add(new THREE.Vector3(Number(x),Number(y),Number(z)));publishProperties();onScene(group.children.map(o=>({name:o.name,id:o.uuid})));pushHistory();}},
    mode:m=>transform.setMode(m),
    frame:()=>{const box=new THREE.Box3().setFromObject(group);if(box.isEmpty()){controls.target.set(0,0,0);camera.position.set(5,4,7);}else{const sphere=box.getBoundingSphere(new THREE.Sphere());controls.target.copy(sphere.center);const distance=Math.max(2,sphere.radius/Math.sin(THREE.MathUtils.degToRad(camera.fov/2))*1.35);camera.position.copy(sphere.center).add(new THREE.Vector3(1,.75,1).normalize().multiplyScalar(distance));camera.near=Math.max(.01,distance/1000);camera.far=Math.max(2000,distance*20);camera.updateProjectionMatrix();}controls.update();},
    importGLB:buffer=>new Promise((resolve,reject)=>new GLTFLoader().parse(buffer,'',result=>{const obj=result.scene;obj.name='NEXUS IA';obj.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true;}});group.add(obj);select(obj);onObjects(group.children.length);onScene(group.children.map(o=>({name:o.name,id:o.uuid})));const box=new THREE.Box3().setFromObject(obj);if(!box.isEmpty()){const sphere=box.getBoundingSphere(new THREE.Sphere());controls.target.copy(sphere.center);const distance=Math.max(2,sphere.radius/Math.sin(THREE.MathUtils.degToRad(camera.fov/2))*1.35);camera.position.copy(sphere.center).add(new THREE.Vector3(1,.75,1).normalize().multiplyScalar(distance));controls.update();}pushHistory();resolve(obj);},reject)),
@@ -179,18 +181,22 @@ export default function App(){
  const sendToAI=async raw=>{
   const text=raw.trim();if(!text)return;setPrompt('');
   try{
-   const response=await fetch('http://127.0.0.1:7861/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,history:messages.slice(-12).map(m=>({role:m.role==='ai'?'assistant':'user',content:m.text})),scene:sceneItems.map(o=>({name:o.name}))})});
+   const response=await fetch('http://127.0.0.1:7861/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,history:messages.slice(-12).map(m=>({role:m.role==='ai'?'assistant':'user',content:m.text})),scene:sceneItems.map(o=>({name:o.name})),selected:properties?{name:properties.name,position:properties.position,rotationDegrees:properties.rotation.map(v=>Number((v*180/Math.PI).toFixed(1))),scale:properties.scale,color:properties.color}:{}})});
    if(!response.ok){let detail='Assistant IA indisponible';try{detail=(await response.json()).detail||detail;}catch{}throw new Error(detail);}
    const data=await response.json();
    for(const action of (data.actions||[])){
     if(action.type==='add'){const map={cube:'addCube',sphere:'addSphere',cylinder:'addCylinder',cone:'addCone',torus:'addTorus',plate:'addPlane',vase:'addVase'};if(map[action.shape])api.current?.[map[action.shape]]();}
     else if(action.type==='scale'){const f=Number(action.value);if(Number.isFinite(f)&&f>0.05&&f<20)api.current?.scaleSelected(f);}
-    else if(action.type==='rotate'){const deg=Number(action.value);if(Number.isFinite(deg)&&Math.abs(deg)<=3600){const turns=Math.round(deg/45);for(let i=0;i<Math.abs(turns);i++)api.current?.rotate();}}
+    else if(action.type==='rotate'){const deg=Number(action.value);if(Number.isFinite(deg)&&Math.abs(deg)<=3600)api.current?.rotateBy(deg);}
+    else if(action.type==='move'&&Array.isArray(action.value)&&action.value.length===3)api.current?.moveSelected(...action.value);
+    else if(action.type==='rename'&&typeof action.value==='string')api.current?.updateProperty('name',action.value);
     else if(action.type==='color'&&/^#[0-9a-f]{6}$/i.test(action.value))api.current?.color(action.value);
     else if(action.type==='delete')api.current?.remove();else if(action.type==='duplicate')api.current?.duplicate();else if(action.type==='frame')api.current?.frame();
    }
    setMessages(m=>[...m,{role:'user',text},{role:'ai',text:data.reply||'C’est fait.'}]);
-  }catch(err){command(text);}
+  }catch(err){
+   setMessages(m=>[...m,{role:'user',text},{role:'ai',text:'Je n’ai pas pu joindre le cerveau Groq : '+(err.message||'erreur inconnue')+'. Tes objets restent dans la scène. Vérifie que le serveur local tourne et que la clé Groq est configurée. Tu peux toujours utiliser les commandes rapides ci-dessous.'}]);
+  }
  };
  const saveProject=()=>exportAs('glb');
  return <div className="app-shell">
