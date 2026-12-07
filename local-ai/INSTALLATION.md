@@ -26,6 +26,15 @@ Si l'installation de `torchmcubes` ou `xatlas` échoue, ce paquet TripoSR n'est 
 - Évite les objets coupés, les reflets forts, les personnes et les scènes encombrées.
 - Une seule photo ne révèle pas les faces cachées : le moteur doit les deviner.
 
+## Profils de génération
+
+Le panneau IA propose trois profils de maillage :
+- **Rapide (128)** : le plus léger, recommandé pour vérifier le fonctionnement.
+- **Équilibré (160)** : compromis entre finesse et temps de calcul.
+- **Détail (192)** : maillage plus dense, mais nettement plus lent et plus exigeant en mémoire CPU.
+
+Ces profils augmentent la résolution d'extraction du maillage ; ils ne créent pas de détails absents de la photo et ne changent pas les limites intrinsèques du modèle.
+
 ## Limites de cette version
 
 - Image unique vers maillage 3D ; ce n'est pas une reconstruction photogrammétrique multi-vues.
