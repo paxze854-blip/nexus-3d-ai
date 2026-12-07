@@ -50,3 +50,9 @@
 .ai-generate:disabled{opacity:.45;cursor:not-allowed}
 .ai-status{font-size:10px;line-height:1.4;color:#c6caff;overflow-wrap:anywhere}
 .ai-disclaimer{font-size:9px;line-height:1.45;color:#8f9bb2}
+
+
+/* NEXUS AI generation quality selector */
+.ai-quality{display:flex;flex-direction:column;gap:5px;font-size:10px;color:#aebbd2}
+.ai-quality select{width:100%;min-height:34px;padding:7px 9px;border-radius:7px;border:1px solid #394765;background:#121c30;color:#e3eaff;font:inherit}
+.ai-quality select:disabled{opacity:.55}
