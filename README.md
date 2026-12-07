@@ -50,4 +50,9 @@ Site : https://paxze854-blip.github.io/nexus-3d-ai/
 ## Technologies et licences
 React, Vite, Three.js et TripoSR (moteur IA optionnel). Chaque dépendance et chaque poids conserve sa licence propre. Voir https://github.com/VAST-AI-Research/TripoSR.
 
-## Atelier 3D local sans service externe\n\nLe panneau Atelier 3D local permet de créer un vase Japandi nervuré directement dans Three.js, sans compte, quota, clé API ni service cloud. Le modèle est un objet paramétrique creux avec nervures géométriques, modifiable et exportable en GLB, OBJ, STL ou PLY.\n\nLa conversion IA photo-vers-3D reste assurée par TripoSR installé sur le PC. Cette version prend une seule image à la fois ; elle ne fusionne pas encore plusieurs vues. Les photos supplémentaires peuvent être importées dans la scène comme références 2D. La qualité dépend du modèle et du matériel : sur une GTX 1060 3 Go, le calcul CPU peut être lent et le résultat ne garantit pas une fidélité parfaite.\n
+
+## Atelier 3D local sans service externe
+
+Quatre formes paramétriques de vases sont disponibles dans le panneau de création : Japandi, boule, bouteille et organique. Chaque vase est généré comme un maillage creux à profil de révolution avec des nervures géométriques intégrées, une finition mate et une géométrie modifiable/exportable. Les nervures et les profils sont des modèles procéduraux, pas une reconstruction IA d'une photo.
+
+La conversion photo-vers-3D est assurée séparément par TripoSR local et prend une seule image à la fois. La fusion multi-vues n'est pas encore implémentée. Avec une GTX 1060 de 3 Go, le calcul CPU peut être lent et la fidélité dépend fortement de l'image d'entrée.
