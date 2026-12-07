@@ -46,9 +46,14 @@ async def generate(image: UploadFile = File(...)):
 
     with tempfile.TemporaryDirectory(prefix="nexus3d_") as tmp:
         work = Path(tmp)
-        input_path = work / ("source" + suffix)
+        input_path = work / "source.png"
         output_dir = work / "output"
-        input_path.write_bytes(payload)
+        from PIL import Image
+        from io import BytesIO
+        with Image.open(BytesIO(payload)) as source:
+            source = source.convert('RGB')
+            source.thumbnail((1024, 1024))
+            source.save(input_path, format='PNG')
         command = [
             PYTHON, str(TRIPOSR_DIR / "run.py"), str(input_path),
             "--device", "cpu",
