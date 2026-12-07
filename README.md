@@ -56,3 +56,18 @@ React, Vite, Three.js et TripoSR (moteur IA optionnel). Chaque dépendance et ch
 Quatre formes paramétriques de vases sont disponibles dans le panneau de création : Japandi, boule, bouteille et organique. Chaque vase est généré comme un maillage creux à profil de révolution avec des nervures géométriques intégrées, une finition mate et une géométrie modifiable/exportable. Les nervures et les profils sont des modèles procéduraux, pas une reconstruction IA d'une photo.
 
 La conversion photo-vers-3D est assurée séparément par TripoSR local et prend une seule image à la fois. La fusion multi-vues n'est pas encore implémentée. Avec une GTX 1060 de 3 Go, le calcul CPU peut être lent et la fidélité dépend fortement de l'image d'entrée.
+
+
+## Matériaux et outils de maillage
+
+L'inspecteur de l'objet propose des paramètres de matériau compatibles avec les matériaux standards Three.js : couleur, rugosité et métallicité. Le lissage Laplacien est disponible pour les géométries indexées. Le contrôle de réparation de base remplace les coordonnées non finies, recalcule les normales et les limites géométriques.
+
+Ces opérations ne constituent pas encore une réparation topologique complète : elles ne garantissent pas la fermeture des trous, la suppression des auto-intersections, ni la correction de tous les défauts non-manifold. Les réglages PBR ne créent pas automatiquement des textures ou des cartes de normales.
+
+## Fonctions avancées encore à développer
+
+- Reconstruction multi-vues : TripoSR intégré traite actuellement une seule image. Plusieurs photos ne sont pas encore fusionnées en un seul modèle.
+- Textures PBR complètes : import et édition des cartes albedo, normal, roughness, metallic et ambient occlusion.
+- Sculpture interactive : brosses locales (déplacer, gonfler, aplatir) avec contrôle du rayon et de l'intensité.
+- Réparation topologique avancée : détection et comblement des trous, nettoyage des composants isolés, contrôle manifold.
+- Génération locale plus puissante : dépend du moteur choisi, de sa licence, de la mémoire vive et de la VRAM. Sur une GTX 1060 3 Go, TripoSR fonctionne en CPU dans cette configuration et reste limité en vitesse et en qualité.
