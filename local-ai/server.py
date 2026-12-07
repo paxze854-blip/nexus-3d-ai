@@ -169,7 +169,7 @@ def chat(request: ChatRequest):
         raise HTTPException(502, 'Erreur API OpenAI: '+detail)
     except Exception as exc:
         raise HTTPException(502, 'Connexion OpenAI impossible: '+str(exc))
-    replies, actions = [], []
+    replies, actions, tool_outputs = [], [], []
     for item in data.get('output',[]):
         if item.get('type') == 'message':
             for part in item.get('content',[]):
@@ -180,6 +180,19 @@ def chat(request: ChatRequest):
             name = item.get('name')
             if name == 'add_primitive' and args.get('shape') in {'cube','sphere','cylinder','cone','torus','plate','vase'}:
                 actions.append({'type':'add','shape':args['shape']})
+                tool_outputs.append({'type':'function_call_output','call_id':item.get('call_id'),'output':'Objet ajouté à la scène.'})
             elif name == 'transform_selected' and args.get('operation') in {'scale','rotate','color','delete','duplicate','frame'}:
                 actions.append({'type':args['operation'],'value':str(args.get('value',''))[:40]})
-    return {'reply':'\n'.join(replies).strip() or 'Je n’ai pas pu formuler de réponse.','actions':actions,'model':model}
+                tool_outputs.append({'type':'function_call_output','call_id':item.get('call_id'),'output':'Action de modélisation validée.'})
+    if tool_outputs:
+        follow_req = urllib.request.Request('https://api.openai.com/v1/responses', data=json.dumps({'model':model,'previous_response_id':data.get('id'),'input':tool_outputs,'store':False}).encode('utf-8'), headers={'Authorization':'Bearer '+api_key,'Content-Type':'application/json'}, method='POST')
+        try:
+            with urllib.request.urlopen(follow_req, timeout=90) as response:
+                follow = json.loads(response.read().decode('utf-8'))
+            for item in follow.get('output',[]):
+                if item.get('type') == 'message':
+                    for part in item.get('content',[]):
+                        if part.get('type') == 'output_text': replies.append(part.get('text',''))
+        except Exception:
+            pass
+    return {'reply':'\n'.join(replies).strip() or ('Modifications envoyées à la scène.' if actions else 'Je n’ai pas pu formuler de réponse.'),'actions':actions,'model':model}
