@@ -2,10 +2,14 @@ import os
 import subprocess
 import sys
 import tempfile
+import json
+import urllib.error
+import urllib.request
 from io import BytesIO
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from pydantic import BaseModel, Field
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from PIL import Image, ImageOps
@@ -21,7 +25,7 @@ QUALITY_PRESETS = {
     "detail": {"mc_resolution": 192, "chunk_size": 256, "label": "Détail"},
 }
 
-app = FastAPI(title="NEXUS local 3D AI", version="0.2.0")
+app = FastAPI(title="NEXUS local 3D AI", version="0.3.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -47,6 +51,7 @@ def health():
     ready = run_script.exists() and all(checks.values())
     return {
         "ready": ready,
+        "assistant": {"provider": "OpenAI" if os.environ.get("OPENAI_API_KEY") else "local", "configured": bool(os.environ.get("OPENAI_API_KEY"))},
         "engine": "TripoSR" if run_script.exists() else "not-installed",
         "device": "CPU",
         "quality_presets": {
@@ -131,3 +136,50 @@ async def generate(
                 "X-NEXUS-Mesh-Resolution": str(preset["mc_resolution"]),
             },
         )
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+    history: list[dict] = Field(default_factory=list, max_length=16)
+    scene: list[dict] = Field(default_factory=list, max_length=100)
+
+@app.post('/chat')
+def chat(request: ChatRequest):
+    api_key = os.environ.get('OPENAI_API_KEY')
+    if not api_key:
+        raise HTTPException(503, 'Assistant OpenAI non configuré. Le mode local reste disponible.')
+    model = os.environ.get('OPENAI_MODEL', 'gpt-6.2-sol')
+    tools = [
+      {'type':'function','name':'add_primitive','description':'Ajouter un objet à la scène.','parameters':{'type':'object','properties':{'shape':{'type':'string','enum':['cube','sphere','cylinder','cone','torus','plate','vase']}},'required':['shape'],'additionalProperties':False},'strict':True},
+      {'type':'function','name':'transform_selected','description':'Modifier l’objet sélectionné.','parameters':{'type':'object','properties':{'operation':{'type':'string','enum':['scale','rotate','color','delete','duplicate','frame']},'value':{'type':'string'}},'required':['operation','value'],'additionalProperties':False},'strict':True}
+    ]
+    instructions = ('Tu es NEXUS, assistant expert en modélisation 3D et design produit. Réponds en français. Comprends les demandes naturelles. Utilise les outils uniquement pour des actions clairement demandées. Pour scale, value est un multiplicateur numérique comme 1.2; pour rotate, degrés autour de Y; pour color, hexadécimal #RRGGBB; pour delete, duplicate ou frame, value peut être vide. Si une fonction n’existe pas, explique honnêtement la limite et propose une alternative. Ne prétends jamais avoir modifié la scène sans appel outil.')
+    history = []
+    for item in request.history[-12:]:
+        if item.get('role') in ('user','assistant') and isinstance(item.get('content'), str):
+            history.append({'role':item['role'],'content':item['content'][:4000]})
+    scene = json.dumps(request.scene[:100], ensure_ascii=False)
+    history.append({'role':'user','content':'Scène actuelle: '+scene+'\nDemande: '+request.message})
+    payload = {'model':model,'instructions':instructions,'input':history,'tools':tools,'tool_choice':'auto','store':False}
+    req = urllib.request.Request('https://api.openai.com/v1/responses', data=json.dumps(payload).encode('utf-8'), headers={'Authorization':'Bearer '+api_key,'Content-Type':'application/json'}, method='POST')
+    try:
+        with urllib.request.urlopen(req, timeout=90) as response:
+            data = json.loads(response.read().decode('utf-8'))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode('utf-8', errors='replace')[:1000]
+        raise HTTPException(502, 'Erreur API OpenAI: '+detail)
+    except Exception as exc:
+        raise HTTPException(502, 'Connexion OpenAI impossible: '+str(exc))
+    replies, actions = [], []
+    for item in data.get('output',[]):
+        if item.get('type') == 'message':
+            for part in item.get('content',[]):
+                if part.get('type') == 'output_text': replies.append(part.get('text',''))
+        elif item.get('type') == 'function_call':
+            try: args = json.loads(item.get('arguments','{}'))
+            except Exception: continue
+            name = item.get('name')
+            if name == 'add_primitive' and args.get('shape') in {'cube','sphere','cylinder','cone','torus','plate','vase'}:
+                actions.append({'type':'add','shape':args['shape']})
+            elif name == 'transform_selected' and args.get('operation') in {'scale','rotate','color','delete','duplicate','frame'}:
+                actions.append({'type':args['operation'],'value':str(args.get('value',''))[:40]})
+    return {'reply':'\n'.join(replies).strip() or 'Je n’ai pas pu formuler de réponse.','actions':actions,'model':model}
