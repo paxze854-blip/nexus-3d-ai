@@ -51,7 +51,7 @@ def health():
     ready = run_script.exists() and all(checks.values())
     return {
         "ready": ready,
-        "assistant": {"provider": "OpenAI" if os.environ.get("OPENAI_API_KEY") else "local", "configured": bool(os.environ.get("OPENAI_API_KEY"))},
+        "assistant": {"provider": "Groq" if os.environ.get("GROQ_API_KEY") else "local", "configured": bool(os.environ.get("GROQ_API_KEY"))},
         "engine": "TripoSR" if run_script.exists() else "not-installed",
         "device": "CPU",
         "quality_presets": {
@@ -142,57 +142,160 @@ class ChatRequest(BaseModel):
     history: list[dict] = Field(default_factory=list, max_length=16)
     scene: list[dict] = Field(default_factory=list, max_length=100)
 
-@app.post('/chat')
+
+@app.post("/chat")
 def chat(request: ChatRequest):
-    api_key = os.environ.get('OPENAI_API_KEY')
+    api_key = os.environ.get("GROQ_API_KEY")
     if not api_key:
-        raise HTTPException(503, 'Assistant OpenAI non configuré. Le mode local reste disponible.')
-    model = os.environ.get('OPENAI_MODEL', 'gpt-6.2-sol')
+        raise HTTPException(
+            503,
+            "Clé Groq absente. Crée une clé gratuite sur https://console.groq.com/keys puis configure GROQ_API_KEY. Les commandes locales restent disponibles.",
+        )
+
+    model = os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b")
+    instructions = (
+        "Tu es NEXUS, assistant expert en modélisation 3D et design produit. "
+        "Réponds toujours en français, clairement et utilement. "
+        "Tu peux discuter, expliquer et conseiller. "
+        "Utilise les fonctions uniquement pour les actions clairement demandées. "
+        "Pour scale, value est un multiplicateur numérique comme 1.2; pour rotate, "
+        "value est un angle en degrés autour de Y; pour color, value est un hexadécimal #RRGGBB. "
+        "Pour delete, duplicate ou frame, value est une chaîne vide. "
+        "Ne prétends jamais avoir modifié la scène sans appel de fonction."
+    )
     tools = [
-      {'type':'function','name':'add_primitive','description':'Ajouter un objet à la scène.','parameters':{'type':'object','properties':{'shape':{'type':'string','enum':['cube','sphere','cylinder','cone','torus','plate','vase']}},'required':['shape'],'additionalProperties':False},'strict':True},
-      {'type':'function','name':'transform_selected','description':'Modifier l’objet sélectionné.','parameters':{'type':'object','properties':{'operation':{'type':'string','enum':['scale','rotate','color','delete','duplicate','frame']},'value':{'type':'string'}},'required':['operation','value'],'additionalProperties':False},'strict':True}
+        {
+            "type": "function",
+            "function": {
+                "name": "add_primitive",
+                "description": "Ajouter une forme primitive ou un vase à la scène 3D.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "shape": {
+                            "type": "string",
+                            "enum": ["cube", "sphere", "cylinder", "cone", "torus", "plate", "vase"],
+                        }
+                    },
+                    "required": ["shape"],
+                    "additionalProperties": False,
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "transform_selected",
+                "description": "Modifier l'objet actuellement sélectionné dans la scène.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "operation": {
+                            "type": "string",
+                            "enum": ["scale", "rotate", "color", "delete", "duplicate", "frame"],
+                        },
+                        "value": {"type": "string"},
+                    },
+                    "required": ["operation", "value"],
+                    "additionalProperties": False,
+                },
+            },
+        },
     ]
-    instructions = ('Tu es NEXUS, assistant expert en modélisation 3D et design produit. Réponds en français. Comprends les demandes naturelles. Utilise les outils uniquement pour des actions clairement demandées. Pour scale, value est un multiplicateur numérique comme 1.2; pour rotate, degrés autour de Y; pour color, hexadécimal #RRGGBB; pour delete, duplicate ou frame, value peut être vide. Si une fonction n’existe pas, explique honnêtement la limite et propose une alternative. Ne prétends jamais avoir modifié la scène sans appel outil.')
-    history = []
-    for item in request.history[-12:]:
-        if item.get('role') in ('user','assistant') and isinstance(item.get('content'), str):
-            history.append({'role':item['role'],'content':item['content'][:4000]})
+
     scene = json.dumps(request.scene[:100], ensure_ascii=False)
-    history.append({'role':'user','content':'Scène actuelle: '+scene+'\nDemande: '+request.message})
-    payload = {'model':model,'instructions':instructions,'input':history,'tools':tools,'tool_choice':'auto'}
-    req = urllib.request.Request('https://api.openai.com/v1/responses', data=json.dumps(payload).encode('utf-8'), headers={'Authorization':'Bearer '+api_key,'Content-Type':'application/json'}, method='POST')
-    try:
-        with urllib.request.urlopen(req, timeout=90) as response:
-            data = json.loads(response.read().decode('utf-8'))
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode('utf-8', errors='replace')[:1000]
-        raise HTTPException(502, 'Erreur API OpenAI: '+detail)
-    except Exception as exc:
-        raise HTTPException(502, 'Connexion OpenAI impossible: '+str(exc))
-    replies, actions, tool_outputs = [], [], []
-    for item in data.get('output',[]):
-        if item.get('type') == 'message':
-            for part in item.get('content',[]):
-                if part.get('type') == 'output_text': replies.append(part.get('text',''))
-        elif item.get('type') == 'function_call':
-            try: args = json.loads(item.get('arguments','{}'))
-            except Exception: continue
-            name = item.get('name')
-            if name == 'add_primitive' and args.get('shape') in {'cube','sphere','cylinder','cone','torus','plate','vase'}:
-                actions.append({'type':'add','shape':args['shape']})
-                tool_outputs.append({'type':'function_call_output','call_id':item.get('call_id'),'output':'Objet ajouté à la scène.'})
-            elif name == 'transform_selected' and args.get('operation') in {'scale','rotate','color','delete','duplicate','frame'}:
-                actions.append({'type':args['operation'],'value':str(args.get('value',''))[:40]})
-                tool_outputs.append({'type':'function_call_output','call_id':item.get('call_id'),'output':'Action de modélisation validée.'})
-    if tool_outputs:
-        follow_req = urllib.request.Request('https://api.openai.com/v1/responses', data=json.dumps({'model':model,'previous_response_id':data.get('id'),'input':tool_outputs}).encode('utf-8'), headers={'Authorization':'Bearer '+api_key,'Content-Type':'application/json'}, method='POST')
+    messages = [{"role": "system", "content": instructions}]
+    for item in request.history[-12:]:
+        if item.get("role") in ("user", "assistant") and isinstance(item.get("content"), str):
+            messages.append({"role": item["role"], "content": item["content"][:4000]})
+    messages.append({
+        "role": "user",
+        "content": "Scène actuelle : " + scene + "\nDemande : " + request.message,
+    })
+
+    def groq_completion(conversation):
+        body = {
+            "model": model,
+            "messages": conversation,
+            "tools": tools,
+            "tool_choice": "auto",
+            "max_completion_tokens": 1200,
+        }
+        req = urllib.request.Request(
+            "https://api.groq.com/openai/v1/chat/completions",
+            data=json.dumps(body).encode("utf-8"),
+            headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
+            method="POST",
+        )
         try:
-            with urllib.request.urlopen(follow_req, timeout=90) as response:
-                follow = json.loads(response.read().decode('utf-8'))
-            for item in follow.get('output',[]):
-                if item.get('type') == 'message':
-                    for part in item.get('content',[]):
-                        if part.get('type') == 'output_text': replies.append(part.get('text',''))
-        except Exception:
-            pass
-    return {'reply':'\n'.join(replies).strip() or ('Modifications envoyées à la scène.' if actions else 'Je n’ai pas pu formuler de réponse.'),'actions':actions,'model':model}
+            with urllib.request.urlopen(req, timeout=90) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")[:900]
+            if exc.code == 429:
+                raise HTTPException(429, "Quota gratuit Groq atteint ou limite temporaire. Réessaie plus tard. Détail : " + detail)
+            raise HTTPException(502, "Erreur API Groq (" + str(exc.code) + ") : " + detail)
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(502, "Connexion à Groq impossible : " + str(exc))
+
+    data = groq_completion(messages)
+    choice = (data.get("choices") or [{}])[0]
+    assistant_message = choice.get("message") or {}
+    tool_calls = assistant_message.get("tool_calls") or []
+    actions = []
+
+    if tool_calls:
+        messages.append(assistant_message)
+        for call in tool_calls:
+            function = call.get("function") or {}
+            try:
+                args = json.loads(function.get("arguments") or "{}")
+            except (TypeError, ValueError):
+                args = {}
+            name = function.get("name")
+            result_text = "Aucune action exécutée."
+            if name == "add_primitive" and args.get("shape") in {
+                "cube", "sphere", "cylinder", "cone", "torus", "plate", "vase"
+            }:
+                actions.append({"type": "add", "shape": args["shape"]})
+                result_text = "Ajout demandé : " + args["shape"]
+            elif name == "transform_selected" and args.get("operation") in {
+                "scale", "rotate", "color", "delete", "duplicate", "frame"
+            }:
+                action = {"type": args["operation"], "value": str(args.get("value", ""))[:40]}
+                if action["type"] == "scale":
+                    try:
+                        factor = float(action["value"].replace(",", "."))
+                        if not 0.05 < factor < 20:
+                            raise ValueError()
+                    except ValueError:
+                        continue
+                if action["type"] == "rotate":
+                    try:
+                        angle = float(action["value"].replace(",", "."))
+                        if abs(angle) > 3600:
+                            raise ValueError()
+                    except ValueError:
+                        continue
+                if action["type"] == "color" and not __import__("re").fullmatch(r"#[0-9a-fA-F]{6}", action["value"]):
+                    continue
+                actions.append(action)
+                result_text = "Action de modélisation transmise."
+            messages.append({
+                "role": "tool",
+                "tool_call_id": call.get("id", ""),
+                "content": result_text,
+            })
+        # A second pass lets the model explain what it just asked NEXUS to do.
+        data = groq_completion(messages)
+        choice = (data.get("choices") or [{}])[0]
+        assistant_message = choice.get("message") or {}
+
+    reply = assistant_message.get("content") or ""
+    if not reply and actions:
+        reply = "J'ai transmis les modifications à la scène."
+    if not reply:
+        reply = "Je n'ai pas pu formuler de réponse. Essaie de reformuler ta demande."
+    return {"reply": reply, "actions": actions, "model": model}
