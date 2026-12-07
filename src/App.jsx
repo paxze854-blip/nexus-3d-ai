@@ -113,7 +113,7 @@ function Viewer({apiRef,onSelection,onObjects,onScene,onProperties,onHistory}){
    addTorus:()=>add(new THREE.TorusGeometry(.8,.22,20,64),'Tore'),
    addPlane:()=>add(new THREE.BoxGeometry(2,.08,2),'Plaque'),
    addVase:()=>{
-    const profile=[[.02,0],[.28,0],[.46,.06],[.60,.20],[.70,.48],[.74,.78],[.70,1.02],[.59,1.25],[.43,1.43],[.32,1.60],[.31,1.78],[.34,1.82],[.25,1.82],[.23,1.64],[.34,1.46],[.50,1.25],[.60,1.02],[.63,.78],[.59,.50],[.48,.25],[.34,.14],[.02,.14]].map(v=>new THREE.Vector3(v[0],v[1],0));
+    const profile=[[.02,0],[.28,0],[.46,.06],[.60,.20],[.70,.48],[.74,.78],[.70,1.02],[.59,1.25],[.43,1.43],[.32,1.60],[.31,1.78],[.34,1.82],[.25,1.82],[.23,1.64],[.34,1.46],[.50,1.25],[.60,1.02],[.63,.78],[.59,.50],[.48,.25],[.34,.14],[.02,.14],[.02,0]].map(v=>new THREE.Vector3(v[0],v[1],0));
     const curve=new THREE.CatmullRomCurve3(profile,false,'catmullrom',.12), rows=180, segments=192, points=curve.getPoints(rows), vertices=[],uvs=[],indices=[];
     for(let y=0;y<=rows;y++){const p=points[y],envelope=THREE.MathUtils.clamp((p.y-.08)/.22,0,1)*THREE.MathUtils.clamp((1.82-p.y)/.26,0,1);for(let x=0;x<=segments;x++){const a=x/segments*Math.PI*2,r=p.x+Math.sin(a*36)*.026*envelope;vertices.push(Math.cos(a)*r,p.y,Math.sin(a)*r);uvs.push(x/segments,y/rows);}}
     for(let y=0;y<rows;y++)for(let x=0;x<segments;x++){const a=y*(segments+1)+x,b=a+segments+1;indices.push(a,b,a+1,b,b+1,a+1);}
