@@ -61,3 +61,14 @@
 
 /* Multi-view AI handoff */
 .multiview-card{padding:13px;border:1px solid #4b4778;background:linear-gradient(145deg,#191a32,#101827);border-radius:10px;margin:12px 12px 4px;display:flex;flex-direction:column;gap:9px}.multiview-card>p{font-size:11px;line-height:1.55;color:#aebbd2;margin:0}.multiview-card .ai-generator-title span{font-size:8px}.multiview-list{display:flex;flex-direction:column;gap:6px;max-height:210px;overflow:auto}.multiview-row{display:flex;align-items:center;gap:7px;padding:5px;border:1px solid #303a51;border-radius:7px;background:#0d1523;min-width:0}.multiview-row img{width:42px;height:42px;object-fit:cover;border-radius:5px;background:#fff}.multiview-meta{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}.multiview-meta b{font-size:9px;color:#cbd5e6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.multiview-meta select{width:100%;font-size:10px;background:#19243a;color:#cbd5e6;border:1px solid #3b4863;border-radius:5px;padding:4px}.multiview-remove{border:0;background:transparent;color:#f28a8a;font-size:19px}.multiview-tip{font-size:9px;line-height:1.5;color:#8f9db6}.multiview-import{margin-top:0}.right-panel{overflow-y:auto;overscroll-behavior:contain}.multiview-card .ai-disclaimer{line-height:1.5}
+
+
+/* PBR material and mesh editing tools */
+.pbr-controls,.mesh-tools{margin-top:12px;padding:10px;border:1px solid #2a3851;border-radius:8px;background:#101a2a;display:flex;flex-direction:column;gap:9px}
+.pbr-controls>b,.mesh-tools>b{font:8px 'DM Mono';letter-spacing:1px;color:#b9adff}
+.pbr-controls label{display:grid;grid-template-columns:1fr auto;gap:7px;color:#aab7ce;font-size:10px}
+.pbr-controls label span{font:9px 'DM Mono';color:#c8c0ff}
+.pbr-controls input[type=range]{grid-column:1/-1;width:100%;accent-color:#9182ff}
+.mesh-tools button{height:32px;border:1px solid #3b4661;border-radius:6px;background:#171f34;color:#c5cde0;font-size:10px}
+.mesh-tools button:hover{border-color:#887be0;color:#d5ceff}
+.mesh-tools small{font-size:8px;line-height:1.5;color:#7888a3}
