@@ -75,10 +75,13 @@ Ces opérations ne constituent pas encore une réparation topologique complète 
 
 ## Génération sur GPU distant gratuit (Google Colab)
 
-NEXUS propose un notebook interactif pour lancer TripoSR sur le GPU attribué par Google Colab, sans utiliser la VRAM de la GTX 1060 locale : [Ouvrir le notebook NEXUS Colab](https://colab.research.google.com/github/paxze854-blip/nexus-3d-ai/blob/main/cloud-ai/NEXUS_Colab_GPU.ipynb).
+Un notebook optimisé permet d'exécuter TripoSR sur le GPU attribué par Google Colab, sans utiliser la VRAM de la GTX 1060 locale : [Ouvrir le notebook NEXUS Colab](https://colab.research.google.com/github/paxze854-blip/nexus-3d-ai/blob/main/cloud-ai/NEXUS_Colab_GPU.ipynb).
 
 1. Ouvrir le notebook et choisir **Exécution → Modifier le type d'exécution → GPU**.
-2. Exécuter les cellules dans l'ordre, téléverser une image et lancer la génération.
-3. Télécharger le fichier GLB produit, revenir dans NEXUS et l'importer dans la scène.
+2. Exécuter les cellules dans l'ordre. Le notebook vérifie CUDA et la mémoire vidéo, puis choisit des réglages prudents.
+3. Envoyer une ou plusieurs images. Elles sont traitées successivement, dans des processus séparés pour libérer la mémoire.
+4. Télécharger l'archive ZIP, la décompresser, puis importer les fichiers GLB dans NEXUS via **Importer des fichiers**.
 
-**Limites :** l'accès gratuit au GPU Colab n'est ni garanti ni illimité ; le type de GPU et les durées varient selon Google et la disponibilité. Ce notebook utilise TripoSR sur une seule image ; il ne réalise pas de reconstruction multi-vues. Colab est utilisé comme notebook de calcul interactif, pas comme serveur permanent. Consultez la [FAQ officielle Colab](https://research.google.com/colaboratory/faq.html).
+Le notebook installe les dépendances depuis le fichier officiel TripoSR, vérifie le GPU, contrôle le code de sortie de chaque génération et vérifie que les GLB ont bien été créés avant de les regrouper. Les photos sont traitées séparément : **ce n'est pas une reconstruction multi-vues fusionnée**. Le modèle TripoSR génère un GLB par image.
+
+**Limites :** l'accès gratuit au GPU Colab n'est ni garanti ni illimité ; le type de GPU et la durée des sessions varient selon Google et la disponibilité. Une erreur de mémoire peut encore nécessiter une résolution plus basse ou une nouvelle session. Colab est utilisé comme notebook de calcul interactif, pas comme serveur permanent. Consulte la [FAQ officielle Colab](https://research.google.com/colaboratory/faq.html).
