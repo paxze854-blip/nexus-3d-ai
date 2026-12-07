@@ -271,7 +271,12 @@ def chat(request: ChatRequest):
         req = urllib.request.Request(
             "https://api.groq.com/openai/v1/chat/completions",
             data=json.dumps(body).encode("utf-8"),
-            headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
+            headers={
+                "Authorization": "Bearer " + api_key,
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "User-Agent": "NEXUS-3D-AI/0.3 (+https://github.com/paxze854-blip/nexus-3d-ai)",
+            },
             method="POST",
         )
         try:
