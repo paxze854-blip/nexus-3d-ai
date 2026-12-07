@@ -190,7 +190,7 @@ export default function App(){
     else if(action.type==='delete')api.current?.remove();else if(action.type==='duplicate')api.current?.duplicate();else if(action.type==='frame')api.current?.frame();
    }
    setMessages(m=>[...m,{role:'user',text},{role:'ai',text:data.reply||'C’est fait.'}]);
-  }catch(err){command(text);setMessages(m=>[...m,{role:'ai',text:'Mode local activé : '+(err.message||'API indisponible') }]);}
+  }catch(err){command(text);}
  };
  const saveProject=()=>exportAs('glb');
  return <div className="app-shell">
