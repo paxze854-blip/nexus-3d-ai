@@ -250,7 +250,8 @@ def chat(request: ChatRequest):
         },
     ]
 
-    scene = json.dumps(request.scene[:100], ensure_ascii=False)\n    selected = json.dumps(request.selected or {}, ensure_ascii=False)
+    scene = json.dumps(request.scene[:100], ensure_ascii=False)
+    selected = json.dumps(request.selected or {}, ensure_ascii=False)
     messages = [{"role": "system", "content": instructions}]
     for item in request.history[-12:]:
         if item.get("role") in ("user", "assistant") and isinstance(item.get("content"), str):
