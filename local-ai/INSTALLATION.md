@@ -47,3 +47,20 @@ Ces profils augmentent la résolution d'extraction du maillage ; ils ne créent 
 ## Vérification
 
 Quand le serveur tourne, ouvre http://127.0.0.1:7861/health. Le champ `ready` doit être `true`.
+
+
+## Assistant conversationnel OpenAI (optionnel)
+
+NEXUS peut utiliser l'API OpenAI pour discuter en français et piloter quelques outils de modélisation (ajout de primitives et transformations de l'objet sélectionné). La clé API reste sur ton PC et n'est jamais placée dans le code du site.
+
+1. Crée une clé API depuis le tableau de bord OpenAI : https://platform.openai.com/api-keys.
+2. Dans une nouvelle fenêtre Invite de commandes Windows, exécute :
+
+```bat
+setx OPENAI_API_KEY "COLLE_TA_CLE_API_ICI"
+```
+
+3. Ferme toutes les anciennes fenêtres du serveur, ouvre une nouvelle Invite de commandes, puis relance `local-ai\\DEMARRER_IA.bat`.
+4. Recharge le site avec `Ctrl + F5`.
+
+Le modèle par défaut est `gpt-6.2-sol`. Tu peux définir `OPENAI_MODEL` dans Windows pour en choisir un autre compatible avec l'API Responses. L'API est facturée séparément selon le modèle et les tokens consommés. Sans clé, le moteur 3D local reste utilisable et les commandes locales restent disponibles. Ne partage jamais ta clé et ne la colle ni dans GitHub ni dans le navigateur.
