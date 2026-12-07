@@ -9,7 +9,7 @@ NEXUS est un éditeur 3D web en développement. Le traitement de la scène se fa
 - Création de primitives : cube, sphère, cylindre, cône, tore et plaque.
 - Outils de transformation : déplacer, tourner et redimensionner avec gizmo 3D.
 - Sélection directe dans la vue et liste des objets de la scène.
-- Import multiple : STL, OBJ, PLY, GLB, GLTF, FBX, DAE et 3MF.
+- Import multiple : STL, OBJ/MTL, PLY, GLB, GLTF, FBX, DAE, 3MF, AMF, PCD, XYZ, VTK, 3DS et WRL/VRML.
 - Export : STL binaire, OBJ, PLY binaire et GLB.
 - Sauvegarde d'une scène en GLB (format pratique pour conserver géométrie, matériaux et organisation).
 - Interface responsive sombre.
@@ -17,7 +17,7 @@ NEXUS est un éditeur 3D web en développement. Le traitement de la scène se fa
 ## Formats et limites importantes
 Aucun éditeur ne peut garantir la prise en charge universelle de « tous les fichiers 3D » : les formats propriétaires, variantes, animations, rigs, matériaux et textures externes ont des compatibilités différentes.
 - Pour un échange simple, privilégier **GLB** : il regroupe généralement géométrie et textures dans un seul fichier.
-- Les fichiers GLTF séparés, OBJ/MTL, FBX avec textures ou DAE avec ressources externes peuvent nécessiter de sélectionner aussi les fichiers associés. La prise en charge complète des lots de dépendances est encore à améliorer.
+- Les fichiers GLTF séparés, OBJ/MTL, FBX avec textures ou DAE avec ressources externes peuvent nécessiter de sélectionner aussi les fichiers associés dans la même importation. NEXUS recherche les ressources associées par nom de fichier ; les chemins complexes ou les références imbriquées peuvent encore échouer.
 - Les formats CAO natifs (STEP, IGES, SolidWorks, Fusion 360, etc.) ne sont pas encore pris en charge.
 - L'export STL sert à l'impression 3D, mais NEXUS ne remplace pas encore un slicer : contrôle d'étanchéité, réparation de maillage, supports et tranchage doivent être faits dans un logiciel dédié.
 
