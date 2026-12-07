@@ -50,11 +50,4 @@ Site : https://paxze854-blip.github.io/nexus-3d-ai/
 ## Technologies et licences
 React, Vite, Three.js et TripoSR (moteur IA optionnel). Chaque dépendance et chaque poids conserve sa licence propre. Voir https://github.com/VAST-AI-Research/TripoSR.
 
-## Génération IA multi-vues (cloud, quota gratuit)
-
-Le panneau **IA multi-vues · qualité cloud** permet de préparer jusqu'à quatre photos (face, gauche, arrière, droite) et d'ouvrir Hunyuan 3D Global. Tencent annonce sur sa plateforme mondiale jusqu'à 20 générations gratuites par jour et une entrée multi-vues jusqu'à quatre images. Le transfert vers le service est manuel : sélectionner les mêmes photos dans Hunyuan, générer, exporter le GLB/OBJ, puis importer le fichier dans NEXUS. Les quotas, disponibilités et conditions peuvent varier selon le compte et la région. Ce parcours n'utilise pas l'API Tencent Cloud payante et ne consomme pas la clé Groq.
-
-La génération multi-vues nécessite au minimum deux angles distincts, dont la vue de face. Plusieurs photos améliorent les informations disponibles, mais ne garantissent pas une reproduction parfaite. Le modèle externe et ses conditions d'utilisation restent sous la responsabilité de son fournisseur.
-
-
-Le bouton **Préparer le ZIP et ouvrir Hunyuan** crée une archive contenant les vues renommées par angle et un guide, puis ouvre la plateforme. Pour des raisons de sécurité du navigateur, NEXUS ne peut pas téléverser automatiquement des fichiers dans un autre site ni accéder à la session Hunyuan : il faut décompresser l'archive et sélectionner les images sur la plateforme. Le modèle exporté se réimporte ensuite via le bouton GLB/OBJ.
+## Atelier 3D local sans service externe\n\nLe panneau Atelier 3D local permet de créer un vase Japandi nervuré directement dans Three.js, sans compte, quota, clé API ni service cloud. Le modèle est un objet paramétrique creux avec nervures géométriques, modifiable et exportable en GLB, OBJ, STL ou PLY.\n\nLa conversion IA photo-vers-3D reste assurée par TripoSR installé sur le PC. Cette version prend une seule image à la fois ; elle ne fusionne pas encore plusieurs vues. Les photos supplémentaires peuvent être importées dans la scène comme références 2D. La qualité dépend du modèle et du matériel : sur une GTX 1060 3 Go, le calcul CPU peut être lent et le résultat ne garantit pas une fidélité parfaite.\n
