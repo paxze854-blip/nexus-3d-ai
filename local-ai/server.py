@@ -187,6 +187,21 @@ def chat(request: ChatRequest):
         {
             "type": "function",
             "function": {
+                "name": "add_preset",
+                "description": "Créer un assemblage 3D prédéfini complet (table, chaise, lampe, bibliothèque ou robot).",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "preset": {"type": "string", "enum": ["table", "chair", "lamp", "bookshelf", "robot"]}
+                    },
+                    "required": ["preset"],
+                    "additionalProperties": False
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
                 "name": "move_selected",
                 "description": "Déplacer l'objet sélectionné selon les axes X, Y et Z, en unités de scène.",
                 "parameters": {
@@ -293,6 +308,9 @@ def chat(request: ChatRequest):
             }:
                 actions.append({"type": "add", "shape": args["shape"]})
                 result_text = "Ajout demandé : " + args["shape"]
+            elif name == "add_preset" and args.get("preset") in {"table", "chair", "lamp", "bookshelf", "robot"}:
+                actions.append({"type": "preset", "value": args["preset"]})
+                result_text = "Assemblage créé : " + args["preset"]
             elif name == "move_selected":
                 try:
                     xyz = [float(args.get(axis)) for axis in ("x", "y", "z")]
