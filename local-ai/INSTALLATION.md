@@ -49,18 +49,21 @@ Ces profils augmentent la résolution d'extraction du maillage ; ils ne créent 
 Quand le serveur tourne, ouvre http://127.0.0.1:7861/health. Le champ `ready` doit être `true`.
 
 
-## Assistant conversationnel OpenAI (optionnel)
+## Assistant conversationnel Groq (gratuit avec quotas)
 
-NEXUS peut utiliser l'API OpenAI pour discuter en français et piloter quelques outils de modélisation (ajout de primitives et transformations de l'objet sélectionné). La clé API reste sur ton PC et n'est jamais placée dans le code du site.
+NEXUS peut utiliser Groq pour discuter en français et piloter quelques actions de modélisation (ajout de primitives, mise à l'échelle, rotation, couleur, duplication, suppression et cadrage). Groq propose un niveau gratuit soumis à des quotas et limites qui peuvent évoluer. Ce n'est pas illimité et la disponibilité dépend de ton compte.
 
-1. Crée une clé API depuis le tableau de bord OpenAI : https://platform.openai.com/api-keys.
-2. Dans une nouvelle fenêtre Invite de commandes Windows, exécute :
+1. Crée un compte sur https://console.groq.com/.
+2. Ouvre https://console.groq.com/keys et crée une clé API.
+3. Dans une nouvelle fenêtre Invite de commandes Windows, exécute :
 
 ```bat
-setx OPENAI_API_KEY "COLLE_TA_CLE_API_ICI"
+setx GROQ_API_KEY "COLLE_TA_CLE_GROQ_ICI"
 ```
 
-3. Ferme toutes les anciennes fenêtres du serveur, ouvre une nouvelle Invite de commandes, puis relance `local-ai\\DEMARRER_IA.bat`.
-4. Recharge le site avec `Ctrl + F5`.
+4. Ferme toutes les anciennes fenêtres du serveur, ouvre une nouvelle Invite de commandes, puis relance `local-ai\\DEMARRER_IA.bat`.
+5. Recharge NEXUS avec `Ctrl + F5`, puis écris un message dans l'assistant.
 
-Le modèle par défaut est `gpt-6.2-sol`. Tu peux définir `OPENAI_MODEL` dans Windows pour en choisir un autre compatible avec l'API Responses. L'API est facturée séparément selon le modèle et les tokens consommés. Sans clé, le moteur 3D local reste utilisable et les commandes locales restent disponibles. Ne partage jamais ta clé et ne la colle ni dans GitHub ni dans le navigateur.
+Le modèle par défaut est `openai/gpt-oss-20b` via l'API compatible OpenAI de Groq. Tu peux choisir un autre modèle disponible sur ton compte en définissant `GROQ_MODEL`. Les quotas gratuits et les modèles disponibles sont susceptibles de changer : consulte https://console.groq.com/docs/rate-limits et https://console.groq.com/docs/models.
+
+La clé reste dans les variables d'environnement de ton PC : ne la colle jamais dans GitHub, dans le code du site ou dans le navigateur. Les messages envoyés à Groq quittent ton ordinateur pour être traités par le service. Sans clé ou lorsque Groq est indisponible, les commandes locales de NEXUS restent disponibles.
