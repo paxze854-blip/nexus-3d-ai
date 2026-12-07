@@ -159,7 +159,7 @@ def chat(request: ChatRequest):
             history.append({'role':item['role'],'content':item['content'][:4000]})
     scene = json.dumps(request.scene[:100], ensure_ascii=False)
     history.append({'role':'user','content':'Scène actuelle: '+scene+'\nDemande: '+request.message})
-    payload = {'model':model,'instructions':instructions,'input':history,'tools':tools,'tool_choice':'auto','store':False}
+    payload = {'model':model,'instructions':instructions,'input':history,'tools':tools,'tool_choice':'auto'}
     req = urllib.request.Request('https://api.openai.com/v1/responses', data=json.dumps(payload).encode('utf-8'), headers={'Authorization':'Bearer '+api_key,'Content-Type':'application/json'}, method='POST')
     try:
         with urllib.request.urlopen(req, timeout=90) as response:
@@ -185,7 +185,7 @@ def chat(request: ChatRequest):
                 actions.append({'type':args['operation'],'value':str(args.get('value',''))[:40]})
                 tool_outputs.append({'type':'function_call_output','call_id':item.get('call_id'),'output':'Action de modélisation validée.'})
     if tool_outputs:
-        follow_req = urllib.request.Request('https://api.openai.com/v1/responses', data=json.dumps({'model':model,'previous_response_id':data.get('id'),'input':tool_outputs,'store':False}).encode('utf-8'), headers={'Authorization':'Bearer '+api_key,'Content-Type':'application/json'}, method='POST')
+        follow_req = urllib.request.Request('https://api.openai.com/v1/responses', data=json.dumps({'model':model,'previous_response_id':data.get('id'),'input':tool_outputs}).encode('utf-8'), headers={'Authorization':'Bearer '+api_key,'Content-Type':'application/json'}, method='POST')
         try:
             with urllib.request.urlopen(follow_req, timeout=90) as response:
                 follow = json.loads(response.read().decode('utf-8'))
