@@ -49,7 +49,43 @@ function Viewer({apiRef,onSelection,onObjects,onScene,onProperties,onHistory}){
   const resize=()=>{if(!host.current)return;const w=Math.max(1,host.current.clientWidth),h=Math.max(1,host.current.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};const ro=new ResizeObserver(resize);ro.observe(host.current);resize();
   let frame;const animate=()=>{frame=requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);};animate();
   const add=(geometry,label)=>{geometry.computeBoundingBox();const mesh=new THREE.Mesh(geometry,material());mesh.name=label+' '+(group.children.length+1);mesh.castShadow=true;mesh.receiveShadow=true;mesh.position.y=Math.max(0,-geometry.boundingBox.min.y);group.add(mesh);select(mesh);onObjects(group.children.length);onScene(group.children.map(o=>({name:o.name,id:o.uuid})));pushHistory();};
+  const addAssembly=(label,parts)=>{
+   const root=new THREE.Group();root.name=label;
+   parts.forEach(part=>{const mesh=new THREE.Mesh(part.geometry,material(part.color||'#8b7cff'));mesh.position.set(...(part.position||[0,0,0]));if(part.rotation)mesh.rotation.set(...part.rotation);mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);});
+   root.position.y=0;group.add(root);select(root);onObjects(group.children.length);onScene(group.children.map(o=>({name:o.name,id:o.uuid})));pushHistory();
+  };
+  const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+  const cyl=(r1,r2,h,n=32)=>new THREE.CylinderGeometry(r1,r2,h,n);
+  const furniture={
+   table:()=>addAssembly('Table design',[
+    {geometry:box(2.2,.16,1.3),position:[0,1.45,0],color:'#b88b62'},
+    ...[-.88,.88].flatMap(x=>[-.48,.48].map(z=>({geometry:box(.13,1.42,.13),position:[x,.71,z],color:'#393d49'})))
+   ]),
+   chair:()=>addAssembly('Chaise design',[
+    {geometry:box(1,.14,.95),position:[0,.9,0],color:'#b88b62'},
+    {geometry:box(.12,1.15,.9),position:[0,1.48,-.4],color:'#b88b62'},
+    ...[-.4,.4].flatMap(x=>[-.36,.36].map(z=>({geometry:box(.1,.86,.1),position:[x,.43,z],color:'#393d49'})))
+   ]),
+   lamp:()=>addAssembly('Lampe design',[
+    {geometry:cyl(.38,.38,.12),position:[0,.06,0],color:'#393d49'},
+    {geometry:cyl(.055,.055,1.55),position:[0,.88,0],color:'#c6a66b'},
+    {geometry:new THREE.ConeGeometry(.48,.62,48),position:[0,1.95,0],color:'#e4d4b8'}
+   ]),
+   bookshelf:()=>addAssembly('Bibliothèque',[
+    {geometry:box(.14,2.4,.48),position:[-.88,1.2,0],color:'#a97850'},
+    {geometry:box(.14,2.4,.48),position:[.88,1.2,0],color:'#a97850'},
+    ...[.08,.85,1.62,2.36].map(y=>({geometry:box(1.9,.12,.5),position:[0,y,0],color:'#bd9165'}))
+   ]),
+   robot:()=>addAssembly('Robot compagnon',[
+    {geometry:box(.82,1,.55),position:[0,1.25,0],color:'#657b9d'},
+    {geometry:new THREE.SphereGeometry(.42,32,24),position:[0,2.05,0],color:'#91b8cb'},
+    ...[-.62,.62].map(x=>({geometry:cyl(.12,.12,.8),position:[x,1.32,0],rotation:[0,0,x<0?-.22:.22],color:'#d5b875'})),
+    ...[-.24,.24].map(x=>({geometry:cyl(.13,.13,.65),position:[x,.42,0],color:'#657b9d'})),
+    ...[-.14,.14].map(x=>({geometry:new THREE.SphereGeometry(.055,16,12),position:[x,2.12,.36],color:'#202a3b'}))
+   ])
+  };
   apiRef.current={
+   addPreset:name=>furniture[name]?.(),
    addCube:()=>add(new THREE.BoxGeometry(1.5,1.5,1.5),'Cube'),
    addSphere:()=>add(new THREE.SphereGeometry(.9,48,32),'Sphère'),
    addCylinder:()=>add(new THREE.CylinderGeometry(.8,.8,1.6,48),'Cylindre'),
@@ -186,6 +222,7 @@ export default function App(){
    const data=await response.json();
    for(const action of (data.actions||[])){
     if(action.type==='add'){const map={cube:'addCube',sphere:'addSphere',cylinder:'addCylinder',cone:'addCone',torus:'addTorus',plate:'addPlane',vase:'addVase'};if(map[action.shape])api.current?.[map[action.shape]]();}
+    else if(action.type==='preset'&&['table','chair','lamp','bookshelf','robot'].includes(action.value))api.current?.addPreset(action.value);
     else if(action.type==='scale'){const f=Number(action.value);if(Number.isFinite(f)&&f>0.05&&f<20)api.current?.scaleSelected(f);}
     else if(action.type==='rotate'){const deg=Number(action.value);if(Number.isFinite(deg)&&Math.abs(deg)<=3600)api.current?.rotateBy(deg);}
     else if(action.type==='move'&&Array.isArray(action.value)&&action.value.length===3)api.current?.moveSelected(...action.value);
