@@ -71,3 +71,14 @@ Ces opérations ne constituent pas encore une réparation topologique complète 
 - Sculpture interactive : brosses locales (déplacer, gonfler, aplatir) avec contrôle du rayon et de l'intensité.
 - Réparation topologique avancée : détection et comblement des trous, nettoyage des composants isolés, contrôle manifold.
 - Génération locale plus puissante : dépend du moteur choisi, de sa licence, de la mémoire vive et de la VRAM. Sur une GTX 1060 3 Go, TripoSR fonctionne en CPU dans cette configuration et reste limité en vitesse et en qualité.
+
+
+## Génération sur GPU distant gratuit (Google Colab)
+
+NEXUS propose un notebook interactif pour lancer TripoSR sur le GPU attribué par Google Colab, sans utiliser la VRAM de la GTX 1060 locale : [Ouvrir le notebook NEXUS Colab](https://colab.research.google.com/github/paxze854-blip/nexus-3d-ai/blob/main/cloud-ai/NEXUS_Colab_GPU.ipynb).
+
+1. Ouvrir le notebook et choisir **Exécution → Modifier le type d'exécution → GPU**.
+2. Exécuter les cellules dans l'ordre, téléverser une image et lancer la génération.
+3. Télécharger le fichier GLB produit, revenir dans NEXUS et l'importer dans la scène.
+
+**Limites :** l'accès gratuit au GPU Colab n'est ni garanti ni illimité ; le type de GPU et les durées varient selon Google et la disponibilité. Ce notebook utilise TripoSR sur une seule image ; il ne réalise pas de reconstruction multi-vues. Colab est utilisé comme notebook de calcul interactif, pas comme serveur permanent. Consultez la [FAQ officielle Colab](https://research.google.com/colaboratory/faq.html).
