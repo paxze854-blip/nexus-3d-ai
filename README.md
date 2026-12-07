@@ -8,7 +8,7 @@ NEXUS est un éditeur 3D web en développement. Le traitement de la scène se fa
 - Vue 3D interactive avec orbite, zoom et grille.
 - Création de primitives : cube, sphère, cylindre, cône, tore et plaque.
 - Outils de transformation : déplacer, tourner et redimensionner avec gizmo 3D.
-- Sélection directe dans la vue et liste des objets de la scène.\n- Duplication rapide de l'objet sélectionné.
+- Sélection directe dans la vue et liste des objets de la scène.\n- Duplication rapide de l'objet sélectionné.\n- Historique Annuler/Rétablir (jusqu'à 40 états), boutons dédiés et raccourcis Ctrl+Z / Ctrl+Y (Cmd sur Mac).
 - Import multiple : STL, OBJ/MTL, PLY, GLB, GLTF, FBX, DAE, 3MF, AMF, PCD, XYZ, VTK, 3DS et WRL/VRML.\n- Import d'images PNG, JPG/JPEG, WEBP, GIF, BMP et TGA comme plans 2D dans la scène 3D : déplacer, tourner, redimensionner, dupliquer et exporter en GLB.
 - Export : STL binaire, OBJ, PLY binaire et GLB.
 - Sauvegarde d'une scène en GLB (format pratique pour conserver géométrie, matériaux et organisation).
