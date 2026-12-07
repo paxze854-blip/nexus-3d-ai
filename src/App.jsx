@@ -20,7 +20,7 @@ import {XYZLoader} from 'three/examples/jsm/loaders/XYZLoader.js';
 import {VTKLoader} from 'three/examples/jsm/loaders/VTKLoader.js';
 import {TDSLoader} from 'three/examples/jsm/loaders/TDSLoader.js';
 import {VRMLLoader} from 'three/examples/jsm/loaders/VRMLLoader.js';
-import {Box,CircleHelp,Download,Focus,Grid3X3,Layers3,MessageSquare,MousePointer2,Send,Settings2,Sparkles,Trash2,Triangle,Upload,WandSparkles,Move3D,Rotate3D,Scaling,Save,Plus,RefreshCw} from 'lucide-react';
+import {Box,CircleHelp,Download,Focus,Grid3X3,Layers3,MessageSquare,MousePointer2,Send,Settings2,Sparkles,Trash2,Triangle,Upload,WandSparkles,Move3D,Rotate3D,Scaling,Save,Plus,RefreshCw,Copy} from 'lucide-react';
 
 const material=(color='#8b7cff')=>new THREE.MeshStandardMaterial({color,roughness:.48,metalness:.08});
 function save(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -51,6 +51,7 @@ function Viewer({apiRef,onSelection,onObjects,onScene}){
    addTorus:()=>add(new THREE.TorusGeometry(.8,.22,20,64),'Tore'),
    addPlane:()=>add(new THREE.BoxGeometry(2,.08,2),'Plaque'),
    clear:()=>{transform.detach();group.clear();select(null);onObjects(0);onScene([]);},
+   duplicate:()=>{if(selected){const copy=selected.clone(true);copy.name=selected.name+' copie';copy.position.x+=1;group.add(copy);select(copy);onObjects(group.children.length);onScene(group.children.map(o=>({name:o.name,id:o.uuid})));}},
    remove:()=>{if(selected){transform.detach();group.remove(selected);selected.traverse?.(n=>{n.geometry?.dispose();if(Array.isArray(n.material))n.material.forEach(m=>m.dispose());else n.material?.dispose();});select(null);onObjects(group.children.length);onScene(group.children.map(o=>({name:o.name,id:o.uuid})));}},
    color:c=>{if(selected){selected.traverse(n=>{if(n.isMesh){if(Array.isArray(n.material))n.material.forEach(m=>m.color?.set(c));else n.material?.color?.set(c);}});}},
    rotate:()=>{if(selected)selected.rotation.y+=Math.PI/4;},
@@ -69,7 +70,7 @@ export default function App(){
  const [messages,setMessages]=useState([{role:'ai',text:'Bienvenue dans NEXUS. Crée, importe, transforme et exporte tes modèles directement dans le navigateur. Je peux exécuter des commandes simples en français.'}]);
  const add=kind=>{api.current?.[kind]();setNotice('Objet ajouté à la scène');};
  const setTool=m=>{setMode(m);api.current?.mode(m);};
- const command=raw=>{const s=raw.toLowerCase();let answer='Commandes disponibles : cube, sphère, cylindre, cône, tore, plaque, rotation, suppression, couleurs, cadrage.';
+ const command=raw=>{const s=raw.toLowerCase();let answer='Commandes disponibles : cube, sphère, cylindre, cône, tore, plaque, rotation, duplication, suppression, couleurs, cadrage.';
   if(s.includes('cube')||s.includes('boîte')||s.includes('boite')){add('addCube');answer='Cube ajouté.';}
   else if(s.includes('sphère')||s.includes('sphere')||s.includes('boule')){add('addSphere');answer='Sphère ajoutée.';}
   else if(s.includes('cylindre')){add('addCylinder');answer='Cylindre ajouté.';}
@@ -77,6 +78,7 @@ export default function App(){
   else if(s.includes('tore')||s.includes('anneau')){add('addTorus');answer='Tore ajouté.';}
   else if(s.includes('plaque')){add('addPlane');answer='Plaque ajoutée.';}
   else if(s.includes('tourne')||s.includes('rotation')){api.current?.rotate();answer='Rotation appliquée.';}
+  else if(s.includes('duplique')||s.includes('copie')){api.current?.duplicate();answer='Copie créée.';}
   else if(s.includes('supprime')||s.includes('efface')){api.current?.remove();answer='Sélection supprimée.';}
   else if(s.includes('violet')){api.current?.color('#8b7cff');answer='Couleur violette appliquée.';}
   else if(s.includes('rouge')){api.current?.color('#ef6262');answer='Couleur rouge appliquée.';}
@@ -161,7 +163,7 @@ export default function App(){
     <button className="wide-tool" onClick={()=>fileRef.current?.click()}><Upload size={16}/> Importer des fichiers</button><input ref={fileRef} type="file" multiple accept=".stl,.obj,.mtl,.glb,.gltf,.bin,.png,.jpg,.jpeg,.webp,.ply,.fbx,.dae,.3mf,.amf,.pcd,.xyz,.vtk,.3ds,.wrl,.vrml" hidden onChange={importFile}/><div className="format-hint">STL · OBJ/MTL · PLY · GLB/GLTF · FBX · DAE · 3MF · AMF · PCD · XYZ · VTK · 3DS · WRL · PNG/JPG/WEBP</div><div className="panel-separator"/><div className="panel-title">EXPORTER</div><div className="export-list"><button onClick={()=>exportAs('stl')}><Download size={15}/> STL <small>Impression</small></button><button onClick={()=>exportAs('obj')}><Download size={15}/> OBJ <small>Maillage</small></button><button onClick={()=>exportAs('ply')}><Download size={15}/> PLY <small>Nuage / mesh</small></button><button onClick={()=>exportAs('glb')}><Download size={15}/> GLB <small>Projet complet</small></button></div><button className="wide-tool save-project" onClick={saveProject}><Save size={15}/> Sauvegarder le projet (.glb)</button></>:<><div className="panel-separator"/><div className="panel-title">OBJETS DE LA SCÈNE</div><div className="scene-list">{sceneItems.length?sceneItems.map(o=><button key={o.id} onClick={()=>api.current?.selectById(o.id)} className={selected===o.name?'scene-row active':'scene-row'}><Box size={14}/><span>{o.name}</span></button>):<p className="empty-scene">Aucun objet. Ajoute ou importe un modèle.</p>}</div><button className="wide-tool" onClick={()=>{api.current?.clear();setNotice('Scène vidée');}}><Trash2 size={15}/> Vider la scène</button></>}
     <div className="left-foot"><Sparkles size={15}/> Gratuit · Traitement local · Sans compte</div>
    </aside>
-   <section className="center-panel"><div className="canvas-toolbar"><div><span className="crumb">PROJET</span><strong>Mon espace 3D</strong><span className="save-state"><i/> Session locale</span></div><div className="canvas-actions"><button className={mode==='translate'?'tool-active':''} title="Déplacer" onClick={()=>setTool('translate')}><Move3D size={16}/></button><button className={mode==='rotate'?'tool-active':''} title="Tourner" onClick={()=>setTool('rotate')}><Rotate3D size={16}/></button><button className={mode==='scale'?'tool-active':''} title="Échelle" onClick={()=>setTool('scale')}><Scaling size={16}/></button><button title="Cadrer" onClick={()=>api.current?.frame()}><Focus size={16}/></button><button title="Supprimer la sélection" onClick={()=>api.current?.remove()}><Trash2 size={16}/></button></div></div>
+   <section className="center-panel"><div className="canvas-toolbar"><div><span className="crumb">PROJET</span><strong>Mon espace 3D</strong><span className="save-state"><i/> Session locale</span></div><div className="canvas-actions"><button className={mode==='translate'?'tool-active':''} title="Déplacer" onClick={()=>setTool('translate')}><Move3D size={16}/></button><button className={mode==='rotate'?'tool-active':''} title="Tourner" onClick={()=>setTool('rotate')}><Rotate3D size={16}/></button><button className={mode==='scale'?'tool-active':''} title="Échelle" onClick={()=>setTool('scale')}><Scaling size={16}/></button><button title="Cadrer" onClick={()=>api.current?.frame()}><Focus size={16}/></button><button title="Dupliquer la sélection" onClick={()=>api.current?.duplicate()}><Copy size={16}/></button><button title="Supprimer la sélection" onClick={()=>api.current?.remove()}><Trash2 size={16}/></button></div></div>
     <Viewer apiRef={api} onSelection={setSelected} onObjects={setCount} onScene={setSceneItems}/><div className="bottom-info"><span><i className="status-dot"/> {notice}</span><span>{count} objet{count>1?'s':''} <b>·</b> {selected}</span></div>
    </section>
    <aside className="right-panel"><div className="right-tabs"><button className="selected"><WandSparkles size={15}/> Assistant</button><button onClick={()=>setTab('scene')}><Layers3 size={15}/> Scène</button></div>
