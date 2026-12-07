@@ -192,7 +192,7 @@ def chat(request: ChatRequest):
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "preset": {"type": "string", "enum": ["table", "chair", "lamp", "bookshelf", "robot"]}
+                        "preset": {"type": "string", "enum": ["table", "chair", "sofa", "bed", "lamp", "bookshelf", "robot", "plant"]}
                     },
                     "required": ["preset"],
                     "additionalProperties": False
@@ -250,14 +250,14 @@ def chat(request: ChatRequest):
         },
     ]
 
-    scene = json.dumps(request.scene[:100], ensure_ascii=False)
+    scene = json.dumps(request.scene[:100], ensure_ascii=False)\n    selected = json.dumps(request.selected or {}, ensure_ascii=False)
     messages = [{"role": "system", "content": instructions}]
     for item in request.history[-12:]:
         if item.get("role") in ("user", "assistant") and isinstance(item.get("content"), str):
             messages.append({"role": item["role"], "content": item["content"][:4000]})
     messages.append({
         "role": "user",
-        "content": "Scène actuelle : " + scene + "\nDemande : " + request.message,
+        "content": "Scène actuelle : " + scene + "\nObjet sélectionné : " + selected + "\nDemande : " + request.message,
     })
 
     def groq_completion(conversation):
@@ -313,7 +313,7 @@ def chat(request: ChatRequest):
             }:
                 actions.append({"type": "add", "shape": args["shape"]})
                 result_text = "Ajout demandé : " + args["shape"]
-            elif name == "add_preset" and args.get("preset") in {"table", "chair", "lamp", "bookshelf", "robot"}:
+            elif name == "add_preset" and args.get("preset") in {"table", "chair", "sofa", "bed", "lamp", "bookshelf", "robot", "plant"}:
                 actions.append({"type": "preset", "value": args["preset"]})
                 result_text = "Assemblage créé : " + args["preset"]
             elif name == "move_selected":
