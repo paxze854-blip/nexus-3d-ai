@@ -25,8 +25,12 @@ Le moteur tourne sur l'ordinateur de l'utilisateur : pas d'API Meshy, de crédit
 
 L'installation Windows est expérimentale : certaines dépendances natives de TripoSR peuvent nécessiter un environnement Linux/WSL2 et des outils de compilation. Aucun succès d'installation sur le PC de l'utilisateur n'est présumé.
 
-## Assistant de commandes
-L'assistant de texte exécute des commandes locales simples en français. Il ne s'agit pas d'une IA conversationnelle ou d'un générateur texte-vers-3D.
+## Assistant NEXUS et assemblages
+L'assistant Groq reçoit le contexte de la scène et de l'objet sélectionné, puis peut demander des actions de modélisation. Il nécessite le serveur local et une clé Groq configurée sur le PC. Sans connexion, les commandes rapides de base restent disponibles.
+
+Assemblages procéduraux disponibles : table, chaise, canapé, lit, lampe, bibliothèque, robot et plante décorative. Ce sont des compositions de primitives modifiables, pas des modèles sculptés par IA.
+
+Raccourcis : `Ctrl+Z` annuler, `Ctrl+Y` rétablir, `F` cadrer l'objet sélectionné, `Suppr` supprimer la sélection. Les outils de la barre supérieure permettent aussi de réinitialiser la transformation.
 
 ## Lancer l'éditeur
 Nécessite Node.js 20+ :
