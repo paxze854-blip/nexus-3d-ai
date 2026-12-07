@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import * as THREE from 'three';
+import JSZip from 'jszip';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {TransformControls} from 'three/examples/jsm/controls/TransformControls.js';
 import {STLExporter} from 'three/examples/jsm/exporters/STLExporter.js';
@@ -144,6 +145,40 @@ export default function App(){
  useEffect(()=>{const urls=multiImages.map(item=>URL.createObjectURL(item.file));setMultiPreviews(urls);return()=>urls.forEach(url=>URL.revokeObjectURL(url));},[multiImages]);
  const chooseMultiImages=e=>{const files=Array.from(e.target.files||[]).slice(0,4);const views=['front','left','back','right'];setMultiImages(files.map((file,i)=>({file,view:views[i]})));e.target.value='';};
  const openHunyuan=()=>window.open('https://3d.hunyuanglobal.com/','_blank','noopener,noreferrer');
+ const prepareMultiViewPack=async()=>{
+  if(multiImages.length<2||!multiImages.some(v=>v.view==='front'))return;
+  const popup=window.open('https://3d.hunyuanglobal.com/','_blank','noopener,noreferrer');
+  try{
+   const zip=new JSZip();
+   const used=new Set();
+   for(const item of multiImages){
+    const ext=(item.file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+    let filename=item.view+'.'+ext;
+    if(used.has(filename))filename=item.view+'-'+(used.size+1)+'.'+ext;
+    used.add(filename);
+    zip.file('images/'+filename,item.file);
+   }
+   zip.file('LISEZ-MOI.txt', [
+    'NEXUS 3D AI - PACK MULTI-VUES',
+    '',
+    '1. Décompressez ce dossier.',
+    '2. Sur Hunyuan 3D Global, choisissez la génération multi-vues.',
+    '3. Chargez les images front, left, back et right selon les fichiers présents.',
+    '4. Lancez la génération puis exportez le résultat en GLB.',
+    '5. Revenez dans NEXUS et utilisez Importer le modèle GLB / OBJ.',
+    '',
+    'Les images ne sont pas téléversées automatiquement par ce pack.'
+   ].join('\n'));
+   const blob=await zip.generateAsync({type:'blob'});
+   const url=URL.createObjectURL(blob),link=document.createElement('a');
+   link.href=url;link.download='nexus-vues-3d.zip';document.body.appendChild(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),2000);
+   setAiStatus('Pack ZIP préparé. Décompresse-le puis charge les vues sur Hunyuan.');
+  }catch(err){
+   if(popup)popup.close();
+   setAiStatus('Impossible de préparer le pack : '+(err.message||'erreur inconnue'));
+  }
+ };
  const add=kind=>{api.current?.[kind]();setNotice('Objet ajouté à la scène');};
  const setTool=m=>{setMode(m);api.current?.mode(m);};
  useEffect(()=>{const key=e=>{const tag=e.target?.tagName?.toLowerCase();const editing=tag==='input'||tag==='textarea'||e.target?.isContentEditable;if(!editing&&e.key==='Delete'){e.preventDefault();api.current?.remove();}else if(!editing&&e.key.toLowerCase()==='f'){api.current?.frameSelected();}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();api.current?.undo();}else if((e.ctrlKey||e.metaKey)&&(e.key.toLowerCase()==='y'||(e.shiftKey&&e.key.toLowerCase()==='z'))){e.preventDefault();api.current?.redo();}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[]);
@@ -277,7 +312,7 @@ export default function App(){
     <div className="assistant-intro"><div className="assistant-icon"><Sparkles size={20}/></div><div><b>NEXUS Studio</b><small>Outils de modélisation intégrés</small></div><span className="online">GROQ / LOCAL</span></div>
     <div className="capability-card"><b>Formats pris en charge</b><p>Import : STL, OBJ/MTL, PLY, GLB/GLTF, FBX, DAE, 3MF, AMF, PCD, XYZ, VTK, 3DS, WRL.</p><p>Export : STL, OBJ, PLY, GLB.</p><small>Les images importées deviennent des plans 2D manipulables dans la scène (référence, visuel ou texture). Pour OBJ/MTL et GLTF, sélectionne aussi les textures et fichiers associés. Les formats complexes peuvent varier selon leur version.</small></div>
     <div className="ai-generator"><div className="ai-generator-title"><Sparkles size={16}/><b>IA · IMAGE VERS 3D</b><span>EXPÉRIMENTAL</span></div><p>Transforme une photo en maillage 3D avec TripoSR sur ton PC.</p><input ref={aiImageRef} type="file" accept="image/png,image/jpeg,image/webp,image/bmp" hidden onChange={e=>setAiImage(e.target.files?.[0]||null)}/><button className="ai-pick" onClick={()=>aiImageRef.current?.click()}><Upload size={15}/>{aiImage?aiImage.name:'Choisir une image'}</button><label className="ai-quality">Précision du maillage<select value={aiQuality} onChange={e=>setAiQuality(e.target.value)} disabled={aiBusy}><option value="rapide">Rapide · 128</option><option value="equilibre">Équilibré · 160</option><option value="detail">Détail · 192 (plus lent)</option></select></label><button className="ai-generate" disabled={!aiImage||aiBusy} onClick={generateFromImage}>{aiBusy?'Génération en cours…':'Générer le modèle 3D'}</button><small className="ai-status">{aiStatus}</small><small className="ai-disclaimer">Nécessite le serveur local démarré. GTX 1060 3 Go : calcul CPU lent, résultat plus simple que Meshy. Installation : dossier local-ai.</small></div>
-    <div className="multiview-card"><div className="ai-generator-title"><Sparkles size={16}/><b>IA MULTI-VUES · QUALITÉ CLOUD</b><span>GRATUIT QUOTIDIEN</span></div><p>Prépare jusqu’à 4 photos du même objet, puis utilise Hunyuan 3D Global pour reconstruire sa forme et ses textures.</p><input ref={multiInputRef} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={chooseMultiImages}/><button className="ai-pick" onClick={()=>multiInputRef.current?.click()}><Upload size={15}/>Ajouter les vues ({multiImages.length}/4)</button>{multiImages.length>0&&<div className="multiview-list">{multiImages.map((item,i)=><div className="multiview-row" key={i}><img src={multiPreviews[i]||''} alt={'Vue '+item.view}/><div className="multiview-meta"><b>{item.file.name}</b><select value={item.view} onChange={e=>setMultiImages(old=>old.map((v,j)=>j===i?{...v,view:e.target.value}:v))}><option value="front">Face · obligatoire</option><option value="left">Gauche</option><option value="back">Arrière</option><option value="right">Droite</option></select></div><button className="multiview-remove" title="Retirer" onClick={()=>setMultiImages(old=>old.filter((_,j)=>j!==i))}>×</button></div>)}</div>}<div className="multiview-tip">Conseil : même objet, même échelle, fond simple, vues nettes et sans changement d’accessoires. Il faut au moins 2 angles et une vue de face.</div><button className="ai-generate" disabled={multiImages.length<2||!multiImages.some(v=>v.view==='front')} onClick={openHunyuan}>Ouvrir Hunyuan 3D Global ↗</button><button className="ai-pick multiview-import" onClick={()=>fileRef.current?.click()}><Download size={15}/> Importer le modèle GLB / OBJ généré</button><small className="ai-disclaimer">Le site externe annonce 20 générations gratuites par jour et accepte jusqu’à 4 vues. Les photos ne sont pas transférées automatiquement : ajoute-les aussi sur Hunyuan, lance la génération, exporte le modèle, puis importe-le ici. Quota et conditions soumis au compte et aux règles du service.</small></div>
+    <div className="multiview-card"><div className="ai-generator-title"><Sparkles size={16}/><b>IA MULTI-VUES · QUALITÉ CLOUD</b><span>GRATUIT QUOTIDIEN</span></div><p>Prépare jusqu’à 4 photos du même objet, puis utilise Hunyuan 3D Global pour reconstruire sa forme et ses textures.</p><input ref={multiInputRef} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={chooseMultiImages}/><button className="ai-pick" onClick={()=>multiInputRef.current?.click()}><Upload size={15}/>Ajouter les vues ({multiImages.length}/4)</button>{multiImages.length>0&&<div className="multiview-list">{multiImages.map((item,i)=><div className="multiview-row" key={i}><img src={multiPreviews[i]||''} alt={'Vue '+item.view}/><div className="multiview-meta"><b>{item.file.name}</b><select value={item.view} onChange={e=>setMultiImages(old=>old.map((v,j)=>j===i?{...v,view:e.target.value}:v))}><option value="front">Face · obligatoire</option><option value="left">Gauche</option><option value="back">Arrière</option><option value="right">Droite</option></select></div><button className="multiview-remove" title="Retirer" onClick={()=>setMultiImages(old=>old.filter((_,j)=>j!==i))}>×</button></div>)}</div>}<div className="multiview-tip">Conseil : même objet, même échelle, fond simple, vues nettes et sans changement d’accessoires. Il faut au moins 2 angles et une vue de face.</div><button className="ai-generate" disabled={multiImages.length<2||!multiImages.some(v=>v.view==='front')} onClick={prepareMultiViewPack}>Préparer le ZIP et ouvrir Hunyuan ↗</button><small className="multiview-tip">Le ZIP contient les photos renommées par angle et un guide. Décompresse-le, puis charge les images dans Hunyuan.</small><button className="ai-pick multiview-import" onClick={()=>fileRef.current?.click()}><Download size={15}/> Importer le modèle GLB / OBJ généré</button><small className="ai-disclaimer">Le site externe annonce 20 générations gratuites par jour et accepte jusqu’à 4 vues. Les photos ne sont pas transférées automatiquement : ajoute-les aussi sur Hunyuan, lance la génération, exporte le modèle, puis importe-le ici. Quota et conditions soumis au compte et aux règles du service.</small></div>
     <div className="properties-panel"><div className="properties-heading"><b>PROPRIÉTÉS DE L'OBJET</b><span>{properties?'ACTIF':'—'}</span></div>{properties?<><label className="property-name">Nom<input value={properties.name} onChange={e=>api.current?.updateProperty('name',e.target.value)}/></label>{['position','rotation','scale'].map(key=><div className="property-group" key={key}><small>{key==='position'?'POSITION (m)':key==='rotation'?'ROTATION (°)':'ÉCHELLE'}</small><div className="xyz-fields">{['X','Y','Z'].map((axis,i)=><label key={axis}><i>{axis}</i><input type="number" step={key==='rotation'?1:.1} value={key==='rotation'?Number((properties[key][i]*180/Math.PI).toFixed(1)):Number(properties[key][i].toFixed(3))} onChange={e=>{const next=[...properties[key]];next[i]=key==='rotation'?Number(e.target.value)*Math.PI/180:Number(e.target.value);api.current?.updateProperty(key,next);}}/></label>)}</div></div>)}<label className="property-color">Couleur <input type="color" value={properties.color} onChange={e=>api.current?.updateProperty('color',e.target.value)}/></label></>:<p className="properties-empty">Sélectionne un objet pour modifier ses valeurs numériques.</p>}</div>
     <div className="chat-log">{messages.map((m,i)=><div className={'message '+m.role} key={i}><div className="message-avatar">{m.role==='ai'?<Sparkles size={14}/>:<span>TOI</span>}</div><div className="message-body"><small>{m.role==='ai'?'NEXUS':'VOUS'}</small><p>{m.text}</p></div></div>)}</div>
     <div className="suggestions"><small>COMMANDES RAPIDES</small><button onClick={()=>command('Crée un vase Japandi')}>Vase Japandi</button><button onClick={()=>command('Agrandis de 20 %')}>Agrandir 20 %</button><button onClick={()=>command('Applique une finition beige sable')}>Beige sable</button></div>
