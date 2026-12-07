@@ -1,47 +1,47 @@
 # NEXUS 3D AI
 
-**Studio de création et de préparation 3D dans le navigateur, gratuit et en français.**
+Studio de création et d'édition 3D dans le navigateur, en français.
 
-NEXUS est un éditeur 3D web en développement. Le traitement de la scène se fait dans le navigateur, sans compte, crédits ni clé API.
+## Éditeur 3D
+- Vue 3D interactive, sélection, orbite et zoom.
+- Primitives : cube, sphère, cylindre, cône, tore et plaque.
+- Transformations, propriétés numériques, duplication, suppression.
+- Historique Annuler/Rétablir (jusqu'à 40 états), Ctrl+Z et Ctrl+Y.
+- Import : STL, OBJ/MTL, PLY, GLB/GLTF, FBX, DAE, 3MF, AMF, PCD, XYZ, VTK, 3DS, WRL/VRML.
+- Import d'images comme plans 2D de référence.
+- Export : STL, OBJ, PLY et GLB.
 
-## Fonctions de l'éditeur
-- Vue 3D interactive avec orbite, zoom et grille.
-- Création de primitives : cube, sphère, cylindre, cône, tore et plaque.
-- Outils de transformation : déplacer, tourner et redimensionner avec gizmo 3D.
-- Sélection directe dans la vue et liste des objets de la scène.\n- Duplication rapide de l'objet sélectionné.\n- Historique Annuler/Rétablir (jusqu'à 40 états), boutons dédiés et raccourcis Ctrl+Z / Ctrl+Y (Cmd sur Mac).
-- Import multiple : STL, OBJ/MTL, PLY, GLB, GLTF, FBX, DAE, 3MF, AMF, PCD, XYZ, VTK, 3DS et WRL/VRML.\n- Import d'images PNG, JPG/JPEG, WEBP, GIF, BMP et TGA comme plans 2D dans la scène 3D : déplacer, tourner, redimensionner, dupliquer et exporter en GLB.
-- Export : STL binaire, OBJ, PLY binaire et GLB.
-- Sauvegarde d'une scène en GLB (format pratique pour conserver géométrie, matériaux et organisation).
-- Interface responsive sombre.
+## IA image vers 3D (nouvelle intégration expérimentale)
 
-## Formats et limites importantes
-Aucun éditeur ne peut garantir la prise en charge universelle de « tous les fichiers 3D » : les formats propriétaires, variantes, animations, rigs, matériaux et textures externes ont des compatibilités différentes.
-- Les images sont ajoutées comme surfaces planes proportionnelles à leur format. Elles peuvent servir de référence visuelle ou de visuel 2D dans l'espace 3D ; elles ne sont pas automatiquement converties en géométrie 3D.\n- Pour un échange simple, privilégier **GLB** : il regroupe généralement géométrie et textures dans un seul fichier.
-- Les fichiers GLTF séparés, OBJ/MTL, FBX avec textures ou DAE avec ressources externes peuvent nécessiter de sélectionner aussi les fichiers associés dans la même importation. NEXUS recherche les ressources associées par nom de fichier ; les chemins complexes ou les références imbriquées peuvent encore échouer.
-- Les formats CAO natifs (STEP, IGES, SolidWorks, Fusion 360, etc.) ne sont pas encore pris en charge.
-- L'export STL sert à l'impression 3D, mais NEXUS ne remplace pas encore un slicer : contrôle d'étanchéité, réparation de maillage, supports et tranchage doivent être faits dans un logiciel dédié.
+NEXUS peut maintenant communiquer avec un moteur local **TripoSR** libre (licence MIT) :
+1. Installer le moteur avec les fichiers dans `local-ai/` (voir `local-ai/INSTALLATION.md`).
+2. Démarrer le serveur local avec `DEMARRER_IA.bat`.
+3. Dans NEXUS, sélectionner une image dans le panneau « IA · Image vers 3D », puis générer.
+4. Le GLB produit est automatiquement ajouté à la scène et peut être modifié/exporté.
 
-## Assistant
-L'assistant actuel exécute des commandes locales simples en français. **Ce n'est pas encore une IA générative** : il ne transforme pas librement une phrase ou une image en modèle 3D. Aucune API Meshy ou API payante n'est utilisée.
+Le moteur tourne sur l'ordinateur de l'utilisateur : pas d'API Meshy, de crédits ni de service cloud payant. Le premier lancement télécharge les poids du modèle depuis Hugging Face. L'image envoyée au pont local est traitée sur le PC.
 
-## Lancer sur Windows
-Installe Node.js 20 ou plus récent depuis https://nodejs.org/, puis dans le dossier du projet :
+**Limites matérielles importantes :** le README officiel TripoSR indique environ 6 Go de VRAM pour son réglage standard. Pour une GTX 1060 de 3 Go, NEXUS force le calcul CPU, réduit la taille des chunks et la résolution de maillage. Le calcul peut donc être très lent, utiliser beaucoup de RAM, ou échouer. La qualité est plus limitée que Meshy : une image unique ne révèle pas les faces cachées, et cette version produit un maillage avec couleurs de sommets, pas une texture PBR complète. Ce n'est pas une équivalence Meshy.
+
+L'installation Windows est expérimentale : certaines dépendances natives de TripoSR peuvent nécessiter un environnement Linux/WSL2 et des outils de compilation. Aucun succès d'installation sur le PC de l'utilisateur n'est présumé.
+
+## Assistant de commandes
+L'assistant de texte exécute des commandes locales simples en français. Il ne s'agit pas d'une IA conversationnelle ou d'un générateur texte-vers-3D.
+
+## Lancer l'éditeur
+Nécessite Node.js 20+ :
 ```bash
 npm install
 npm run dev
 ```
-Ouvre l'adresse locale affichée par Vite (généralement http://localhost:5173).
 
-Pour compiler : `npm run build`.
+## IA locale sous Windows
+Voir [local-ai/INSTALLATION.md](local-ai/INSTALLATION.md). Le serveur écoute uniquement sur `127.0.0.1:7861` et doit rester ouvert pendant la génération.
 
-## Publication gratuite
-Le workflow GitHub Actions compile et publie le site sur GitHub Pages à chaque push sur `main`.
-Dans GitHub : **Settings → Pages → Build and deployment → Source : GitHub Actions**.
-Site prévu : https://paxze854-blip.github.io/nexus-3d-ai/
+## Déploiement
+GitHub Actions compile et publie le frontend sur GitHub Pages. GitHub Pages n'exécute pas le moteur IA : le serveur local doit tourner sur le PC.
 
-## Performances
-Le rendu 3D est effectué par WebGL dans le navigateur. Les très gros modèles dépendent de la mémoire disponible et des performances GPU du navigateur. La génération 3D par IA locale n'est pas encore intégrée. Une GTX 1060 de 3 Go VRAM est limitée pour les modèles de génération 3D modernes ; aucune compatibilité GPU ne sera annoncée sans tests.
+Site : https://paxze854-blip.github.io/nexus-3d-ai/
 
 ## Technologies et licences
-React, Vite et Three.js. Les dépendances conservent leurs licences respectives ; voir leurs dépôts officiels.
-Le dépôt ne définit pas encore de licence globale. Ne suppose pas que le code est librement réutilisable tant qu'une licence explicite n'a pas été ajoutée.
+React, Vite, Three.js et TripoSR (moteur IA optionnel). Chaque dépendance et chaque poids conserve sa licence propre. Voir https://github.com/VAST-AI-Research/TripoSR.
