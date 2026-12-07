@@ -55,8 +55,8 @@ function Viewer({apiRef,onSelection,onObjects,onScene}){
    color:c=>{if(selected){selected.traverse(n=>{if(n.isMesh){if(Array.isArray(n.material))n.material.forEach(m=>m.color?.set(c));else n.material?.color?.set(c);}});}},
    rotate:()=>{if(selected)selected.rotation.y+=Math.PI/4;},
    mode:m=>transform.setMode(m),
-   frame:()=>{controls.target.set(0,0,0);camera.position.set(5,4,7);controls.update();},
-   importObject:obj=>{obj.name=obj.name||'Modèle importé';obj.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true;if(!n.material)n.material=material();}});group.add(obj);select(obj);onObjects(group.children.length);onScene(group.children.map(o=>({name:o.name,id:o.uuid})));},
+   frame:()=>{const box=new THREE.Box3().setFromObject(group);if(box.isEmpty()){controls.target.set(0,0,0);camera.position.set(5,4,7);}else{const sphere=box.getBoundingSphere(new THREE.Sphere());controls.target.copy(sphere.center);const distance=Math.max(2,sphere.radius/Math.sin(THREE.MathUtils.degToRad(camera.fov/2))*1.35);camera.position.copy(sphere.center).add(new THREE.Vector3(1,.75,1).normalize().multiplyScalar(distance));camera.near=Math.max(.01,distance/1000);camera.far=Math.max(2000,distance*20);camera.updateProjectionMatrix();}controls.update();},
+   importObject:obj=>{obj.name=obj.name||'Modèle importé';obj.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true;if(!n.material)n.material=material();}});group.add(obj);select(obj);onObjects(group.children.length);onScene(group.children.map(o=>({name:o.name,id:o.uuid})));const box=new THREE.Box3().setFromObject(obj);if(!box.isEmpty()){const sphere=box.getBoundingSphere(new THREE.Sphere());controls.target.copy(sphere.center);const distance=Math.max(2,sphere.radius/Math.sin(THREE.MathUtils.degToRad(camera.fov/2))*1.35);camera.position.copy(sphere.center).add(new THREE.Vector3(1,.75,1).normalize().multiplyScalar(distance));camera.near=Math.max(.01,distance/1000);camera.far=Math.max(2000,distance*20);camera.updateProjectionMatrix();controls.update();}},
    selectById:id=>select(group.children.find(o=>o.uuid===id)),
    getGroup:()=>group
   };
@@ -103,7 +103,7 @@ export default function App(){
    try{loader.parse(data,path,resolve,reject);}catch(err){reject(err);}
   });
   try{
-   const models=files.filter(f=>!['mtl','png','jpg','jpeg','webp','gif','bmp','tga'].includes(f.name.split('.').pop().toLowerCase()));
+   const models=files.filter(f=>!['mtl','png','jpg','jpeg','webp','gif','bmp','tga','bin','svg','tif','tiff','hdr','exr'].includes(f.name.split('.').pop().toLowerCase()));
    if(!models.length)throw new Error('Aucun fichier modèle trouvé dans la sélection.');
    for(const f of models){
     const ext=f.name.split('.').pop().toLowerCase(),buffer=()=>readBuffer(f),textFile=()=>readText(f);
