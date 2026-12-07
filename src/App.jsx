@@ -1,93 +1,118 @@
 import React,{useEffect,useRef,useState} from 'react';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
+import {TransformControls} from 'three/examples/jsm/controls/TransformControls.js';
 import {STLExporter} from 'three/examples/jsm/exporters/STLExporter.js';
 import {OBJExporter} from 'three/examples/jsm/exporters/OBJExporter.js';
 import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js';
+import {PLYExporter} from 'three/examples/jsm/exporters/PLYExporter.js';
 import {STLLoader} from 'three/examples/jsm/loaders/STLLoader.js';
 import {OBJLoader} from 'three/examples/jsm/loaders/OBJLoader.js';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
-import {Box,CircleHelp,Download,Focus,Grid3X3,Layers3,MessageSquare,MousePointer2,Send,Settings2,Sparkles,Trash2,Triangle,Upload,WandSparkles} from 'lucide-react';
+import {PLYLoader} from 'three/examples/jsm/loaders/PLYLoader.js';
+import {FBXLoader} from 'three/examples/jsm/loaders/FBXLoader.js';
+import {ColladaLoader} from 'three/examples/jsm/loaders/ColladaLoader.js';
+import {ThreeMFLoader} from 'three/examples/jsm/loaders/3MFLoader.js';
+import {Box,CircleHelp,Download,Focus,Grid3X3,Layers3,MessageSquare,MousePointer2,Send,Settings2,Sparkles,Trash2,Triangle,Upload,WandSparkles,Move3D,Rotate3D,Scaling,Save,Plus,RefreshCw} from 'lucide-react';
+
 const material=(color='#8b7cff')=>new THREE.MeshStandardMaterial({color,roughness:.48,metalness:.08});
-function save(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);}
-function Viewer({apiRef,onSelection,onObjects}){
+function save(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function Viewer({apiRef,onSelection,onObjects,onScene}){
  const host=useRef(null);
  useEffect(()=>{
   const scene=new THREE.Scene();scene.background=new THREE.Color('#0b1120');
-  const camera=new THREE.PerspectiveCamera(45,1,.1,1000);camera.position.set(5,4,7);
-  const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;host.current.appendChild(renderer.domElement);
+  const camera=new THREE.PerspectiveCamera(45,1,.1,2000);camera.position.set(5,4,7);
+  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;host.current.appendChild(renderer.domElement);
   const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
-  scene.add(new THREE.HemisphereLight(0xb9c9ff,0x242a3b,2));const light=new THREE.DirectionalLight(0xffffff,2.4);light.position.set(5,8,5);light.castShadow=true;scene.add(light);
-  scene.add(new THREE.GridHelper(16,32,0x394765,0x202c42));const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.ShadowMaterial({opacity:.18}));floor.rotation.x=-Math.PI/2;floor.position.y=-.012;floor.receiveShadow=true;scene.add(floor);
-  const group=new THREE.Group();scene.add(group);let selected=null;
-  const select=obj=>{if(selected?.material?.emissive)selected.material.emissive.setHex(0);selected=obj;if(selected?.material?.emissive)selected.material.emissive.setHex(0x292044);onSelection(obj?.name||'Aucun objet');};
+  scene.add(new THREE.HemisphereLight(0xc5d4ff,0x242a3b,2));const light=new THREE.DirectionalLight(0xffffff,2.2);light.position.set(5,8,5);light.castShadow=true;scene.add(light);
+  const grid=new THREE.GridHelper(100,100,0x394765,0x202c42);scene.add(grid);
+  const group=new THREE.Group();group.name='Collection';scene.add(group);let selected=null;
+  const transform=new TransformControls(camera,renderer.domElement);transform.setSize(.85);transform.addEventListener('dragging-changed',e=>controls.enabled=!e.value);transform.addEventListener('objectChange',()=>onScene(group.children.map(o=>({name:o.name,id:o.uuid}))));
+  scene.add(transform.getHelper());
+  const select=obj=>{selected=obj||null;transform.detach();if(selected)transform.attach(selected);onSelection(selected?.name||'Aucun objet');};
   const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
-  const click=e=>{const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(group.children,true);select(hits[0]?.object||null);};
+  const click=e=>{if(transform.dragging)return;const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(group.children,true);let hit=hits[0]?.object||null;while(hit&&hit.parent!==group)hit=hit.parent;select(hit);};
   renderer.domElement.addEventListener('pointerdown',click);
-  const resize=()=>{const w=host.current.clientWidth,h=host.current.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};const ro=new ResizeObserver(resize);ro.observe(host.current);resize();
+  const resize=()=>{if(!host.current)return;const w=Math.max(1,host.current.clientWidth),h=Math.max(1,host.current.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};const ro=new ResizeObserver(resize);ro.observe(host.current);resize();
   let frame;const animate=()=>{frame=requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);};animate();
-  const add=(geometry,label)=>{geometry.computeBoundingBox();const mesh=new THREE.Mesh(geometry,material());mesh.name=label+' '+(group.children.length+1);mesh.castShadow=true;mesh.receiveShadow=true;mesh.position.y=Math.max(0,-geometry.boundingBox.min.y);group.add(mesh);select(mesh);onObjects(group.children.length);};
+  const add=(geometry,label)=>{geometry.computeBoundingBox();const mesh=new THREE.Mesh(geometry,material());mesh.name=label+' '+(group.children.length+1);mesh.castShadow=true;mesh.receiveShadow=true;mesh.position.y=Math.max(0,-geometry.boundingBox.min.y);group.add(mesh);select(mesh);onObjects(group.children.length);onScene(group.children.map(o=>({name:o.name,id:o.uuid})));};
   apiRef.current={
    addCube:()=>add(new THREE.BoxGeometry(1.5,1.5,1.5),'Cube'),
-   addSphere:()=>add(new THREE.SphereGeometry(.9,40,28),'Sphère'),
+   addSphere:()=>add(new THREE.SphereGeometry(.9,48,32),'Sphère'),
    addCylinder:()=>add(new THREE.CylinderGeometry(.8,.8,1.6,48),'Cylindre'),
    addCone:()=>add(new THREE.ConeGeometry(.9,1.8,48),'Cône'),
-   clear:()=>{group.clear();select(null);onObjects(0);},
-   remove:()=>{if(selected){group.remove(selected);selected.geometry?.dispose();select(null);onObjects(group.children.length);}},
-   color:c=>{if(selected?.material?.color)selected.material.color.set(c);},
+   addTorus:()=>add(new THREE.TorusGeometry(.8,.22,20,64),'Tore'),
+   addPlane:()=>add(new THREE.BoxGeometry(2,.08,2),'Plaque'),
+   clear:()=>{transform.detach();group.clear();select(null);onObjects(0);onScene([]);},
+   remove:()=>{if(selected){transform.detach();group.remove(selected);selected.traverse?.(n=>{n.geometry?.dispose();if(Array.isArray(n.material))n.material.forEach(m=>m.dispose());else n.material?.dispose();});select(null);onObjects(group.children.length);onScene(group.children.map(o=>({name:o.name,id:o.uuid})));}},
+   color:c=>{if(selected){selected.traverse(n=>{if(n.isMesh){if(Array.isArray(n.material))n.material.forEach(m=>m.color?.set(c));else n.material?.color?.set(c);}});}},
    rotate:()=>{if(selected)selected.rotation.y+=Math.PI/4;},
+   mode:m=>transform.setMode(m),
    frame:()=>{controls.target.set(0,0,0);camera.position.set(5,4,7);controls.update();},
-   importObject:obj=>{obj.traverse(n=>{if(n.isMesh){n.castShadow=true;n.material=n.material||material();}});group.add(obj);select(obj);onObjects(group.children.length);},
-   getGroup:()=>group,setSelection:select
+   importObject:obj=>{obj.name=obj.name||'Modèle importé';obj.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true;if(!n.material)n.material=material();}});group.add(obj);select(obj);onObjects(group.children.length);onScene(group.children.map(o=>({name:o.name,id:o.uuid})));},
+   selectById:id=>select(group.children.find(o=>o.uuid===id)),
+   getGroup:()=>group
   };
-  return()=>{cancelAnimationFrame(frame);ro.disconnect();renderer.domElement.removeEventListener('pointerdown',click);controls.dispose();renderer.dispose();host.current?.removeChild(renderer.domElement);};
+  return()=>{cancelAnimationFrame(frame);ro.disconnect();renderer.domElement.removeEventListener('pointerdown',click);transform.dispose();controls.dispose();renderer.dispose();host.current?.removeChild(renderer.domElement);};
  },[]);
- return <div className="viewport" ref={host}><div className="viewport-hint"><MousePointer2 size={14}/> Glisser pour orbiter · Molette pour zoomer</div><div className="axis">X <i/> Y <i/> Z</div></div>;
+ return <div className="viewport" ref={host}><div className="viewport-hint"><MousePointer2 size={14}/> Orbiter · Molette : zoom · Gizmo : déplacer / tourner / redimensionner</div><div className="axis">X <i/> Y <i/> Z</div></div>;
 }
 export default function App(){
- const api=useRef(null),fileRef=useRef(null),[count,setCount]=useState(0),[selected,setSelected]=useState('Aucun objet'),[prompt,setPrompt]=useState(''),[notice,setNotice]=useState('Prêt à créer'),[tab,setTab]=useState('create');
- const [messages,setMessages]=useState([{role:'ai',text:'Bonjour ! Je suis NEXUS. Décris-moi une forme ou utilise les outils pour commencer. (Ex. : « crée un cube »)'}]);
+ const api=useRef(null),fileRef=useRef(null),[count,setCount]=useState(0),[selected,setSelected]=useState('Aucun objet'),[prompt,setPrompt]=useState(''),[notice,setNotice]=useState('Prêt à créer'),[tab,setTab]=useState('create'),[sceneItems,setSceneItems]=useState([]),[mode,setMode]=useState('translate');
+ const [messages,setMessages]=useState([{role:'ai',text:'Bienvenue dans NEXUS. Crée, importe, transforme et exporte tes modèles directement dans le navigateur. Je peux exécuter des commandes simples en français.'}]);
  const add=kind=>{api.current?.[kind]();setNotice('Objet ajouté à la scène');};
- const command=raw=>{const s=raw.toLowerCase();let answer='Je peux créer un cube, une sphère, un cylindre ou un cône, changer la couleur, tourner ou supprimer la sélection.';
-  if(s.includes('cube')||s.includes('boîte')||s.includes('boite')){add('addCube');answer='Cube ajouté dans la scène.';}
-  else if(s.includes('sphère')||s.includes('sphere')||s.includes('boule')){add('addSphere');answer='Sphère ajoutée dans la scène.';}
-  else if(s.includes('cylindre')){add('addCylinder');answer='Cylindre ajouté dans la scène.';}
-  else if(s.includes('cône')||s.includes('cone')){add('addCone');answer='Cône ajouté dans la scène.';}
-  else if(s.includes('tourne')||s.includes('rotation')){api.current?.rotate();answer='Rotation appliquée à la sélection.';}
-  else if(s.includes('supprime')||s.includes('efface')){api.current?.remove();answer='Objet supprimé.';}
+ const setTool=m=>{setMode(m);api.current?.mode(m);};
+ const command=raw=>{const s=raw.toLowerCase();let answer='Commandes disponibles : cube, sphère, cylindre, cône, tore, plaque, rotation, suppression, couleurs, cadrage.';
+  if(s.includes('cube')||s.includes('boîte')||s.includes('boite')){add('addCube');answer='Cube ajouté.';}
+  else if(s.includes('sphère')||s.includes('sphere')||s.includes('boule')){add('addSphere');answer='Sphère ajoutée.';}
+  else if(s.includes('cylindre')){add('addCylinder');answer='Cylindre ajouté.';}
+  else if(s.includes('cône')||s.includes('cone')){add('addCone');answer='Cône ajouté.';}
+  else if(s.includes('tore')||s.includes('anneau')){add('addTorus');answer='Tore ajouté.';}
+  else if(s.includes('plaque')){add('addPlane');answer='Plaque ajoutée.';}
+  else if(s.includes('tourne')||s.includes('rotation')){api.current?.rotate();answer='Rotation appliquée.';}
+  else if(s.includes('supprime')||s.includes('efface')){api.current?.remove();answer='Sélection supprimée.';}
   else if(s.includes('violet')){api.current?.color('#8b7cff');answer='Couleur violette appliquée.';}
   else if(s.includes('rouge')){api.current?.color('#ef6262');answer='Couleur rouge appliquée.';}
   else if(s.includes('bleu')){api.current?.color('#529bff');answer='Couleur bleue appliquée.';}
+  else if(s.includes('cadr')){api.current?.frame();answer='Vue recadrée.';}
   setMessages(m=>[...m,{role:'user',text:raw},{role:'ai',text:answer}]);setPrompt('');
  };
- const importFile=async e=>{const f=e.target.files?.[0];if(!f)return;const url=URL.createObjectURL(f),ext=f.name.split('.').pop().toLowerCase();try{
-  if(ext==='stl'){const g=await new STLLoader().loadAsync(url);g.computeVertexNormals();g.center();api.current.importObject(new THREE.Mesh(g,material()));}
-  else if(ext==='obj'){const o=await new OBJLoader().loadAsync(url);o.traverse(n=>{if(n.isMesh)n.material=material();});api.current.importObject(o);}
-  else if(ext==='gltf'||ext==='glb'){const result=await new GLTFLoader().loadAsync(url);api.current.importObject(result.scene);}
-  else throw new Error('Format non pris en charge.');setNotice('Modèle importé : '+f.name);
- }catch(err){setNotice(err.message||'Erreur lors de l’import');}finally{URL.revokeObjectURL(url);e.target.value='';}};
- const exportAs=async type=>{const group=api.current?.getGroup();if(!group?.children.length){setNotice('Ajoute un objet avant l’export.');return;}try{
+ const importFile=async e=>{const files=Array.from(e.target.files||[]);if(!files.length)return;setNotice('Import en cours…');
+  try{for(const f of files){const ext=f.name.split('.').pop().toLowerCase(),url=URL.createObjectURL(f);try{
+   if(ext==='stl'){const g=await new STLLoader().loadAsync(url);g.computeVertexNormals();g.center();api.current.importObject(new THREE.Mesh(g,material()));}
+   else if(ext==='ply'){const g=await new PLYLoader().loadAsync(url);g.computeVertexNormals();g.center();api.current.importObject(new THREE.Mesh(g,material()));}
+   else if(ext==='obj'){const o=await new OBJLoader().loadAsync(url);o.traverse(n=>{if(n.isMesh)n.material=material();});api.current.importObject(o);}
+   else if(ext==='glb'||ext==='gltf'){const r=await new GLTFLoader().loadAsync(url);api.current.importObject(r.scene);}
+   else if(ext==='fbx'){const o=await new FBXLoader().loadAsync(url);api.current.importObject(o);}
+   else if(ext==='dae'){const r=await new ColladaLoader().loadAsync(url);api.current.importObject(r.scene);}
+   else if(ext==='3mf'){const o=await new ThreeMFLoader().loadAsync(url);api.current.importObject(o);}
+   else throw new Error('Format non pris en charge : .'+ext);
+  }finally{URL.revokeObjectURL(url);}}
+  setNotice(files.length+' fichier(s) importé(s)');}catch(err){setNotice('Import interrompu : '+(err.message||'fichier invalide'));}finally{e.target.value='';}};
+ const exportAs=async type=>{const group=api.current?.getGroup();if(!group?.children.length){setNotice('Ajoute ou importe un objet avant l’export.');return;}try{
   if(type==='stl'){const data=new STLExporter().parse(group,{binary:true});save(new Blob([data],{type:'application/octet-stream'}),'nexus-modele.stl');}
   if(type==='obj'){save(new Blob([new OBJExporter().parse(group)],{type:'text/plain'}),'nexus-modele.obj');}
-  if(type==='glb'){const data=await new GLTFExporter().parseAsync(group,{binary:true});save(new Blob([data],{type:'model/gltf-binary'}),'nexus-modele.glb');}
-  setNotice('Export '+type.toUpperCase()+' prêt.');
- }catch(e){setNotice('Échec export : '+e.message);}};
+  if(type==='ply'){const data=new PLYExporter().parse(group,{binary:true});save(new Blob([data],{type:'application/octet-stream'}),'nexus-modele.ply');}
+  if(type==='glb'){const data=await new GLTFExporter().parseAsync(group,{binary:true});save(new Blob([data],{type:'model/gltf-binary'}),'nexus-projet.glb');}
+  setNotice('Export '+type.toUpperCase()+' prêt.');}catch(e){setNotice('Échec export : '+e.message);}};
+ const saveProject=()=>exportAs('glb');
  return <div className="app-shell">
-  <header className="topbar"><a className="brand" href="#"><span className="brand-mark"><Layers3 size={21}/></span><span>NEXUS <b>3D</b><small>AI STUDIO</small></span></a><div className="top-status"><span className="live-dot"/> STUDIO LOCAL <span className="divider-v"/> VERSION 0.1</div><button className="top-button" onClick={()=>setNotice('Aide : crée une primitive, importe un fichier ou utilise le chat.')}><CircleHelp size={16}/> Aide</button></header>
+  <header className="topbar"><a className="brand" href="#"><span className="brand-mark"><Layers3 size={21}/></span><span>NEXUS <b>3D</b><small>3D CREATION WORKSPACE</small></span></a><div className="top-status"><span className="live-dot"/> MOTEUR WEBGL <span className="divider-v"/> V 0.2</div><button className="top-button" onClick={()=>setNotice('Sélectionne un objet puis utilise les outils Déplacer, Tourner ou Échelle. Import : STL, OBJ, PLY, GLB, GLTF, FBX, DAE, 3MF.') }><CircleHelp size={16}/> Aide</button></header>
   <main className="workspace">
-   <aside className="left-panel"><div className="panel-title">ESPACE DE TRAVAIL <span>01</span></div><button className={'nav-item '+(tab==='create'?'active':'')} onClick={()=>setTab('create')}><WandSparkles size={17}/> Création <span className="nav-chevron">›</span></button><button className={'nav-item '+(tab==='scene'?'active':'')} onClick={()=>setTab('scene')}><Layers3 size={17}/> Scène <span className="count">{count}</span></button><div className="panel-separator"/><div className="panel-title">OUTILS RAPIDES</div>
-    <div className="tool-grid"><button onClick={()=>add('addCube')}><Box/><span>Cube</span></button><button onClick={()=>add('addSphere')}><CircleHelp/><span>Sphère</span></button><button onClick={()=>add('addCylinder')}><Grid3X3/><span>Cylindre</span></button><button onClick={()=>add('addCone')}><Triangle/><span>Cône</span></button></div>
-    <button className="wide-tool" onClick={()=>fileRef.current?.click()}><Upload size={16}/> Importer un modèle</button><input ref={fileRef} type="file" accept=".stl,.obj,.glb,.gltf" hidden onChange={importFile}/><div className="panel-separator"/><div className="panel-title">EXPORT 3D</div>
-    <div className="export-list"><button onClick={()=>exportAs('stl')}><Download size={15}/> STL <small>Impression 3D</small></button><button onClick={()=>exportAs('obj')}><Download size={15}/> OBJ <small>Maillage</small></button><button onClick={()=>exportAs('glb')}><Download size={15}/> GLB <small>Scène 3D</small></button></div><div className="left-foot"><Sparkles size={15}/> Gratuit · Sans crédits · Open source</div>
+   <aside className="left-panel"><div className="panel-title">ESPACE DE TRAVAIL <span>01</span></div><button className={'nav-item '+(tab==='create'?'active':'')} onClick={()=>setTab('create')}><WandSparkles size={17}/> Création <span className="nav-chevron">›</span></button><button className={'nav-item '+(tab==='scene'?'active':'')} onClick={()=>setTab('scene')}><Layers3 size={17}/> Scène <span className="count">{count}</span></button>
+    {tab==='create'?<><div className="panel-separator"/><div className="panel-title">GÉOMÉTRIE</div><div className="tool-grid"><button onClick={()=>add('addCube')}><Box/><span>Cube</span></button><button onClick={()=>add('addSphere')}><CircleHelp/><span>Sphère</span></button><button onClick={()=>add('addCylinder')}><Grid3X3/><span>Cylindre</span></button><button onClick={()=>add('addCone')}><Triangle/><span>Cône</span></button><button onClick={()=>add('addTorus')}><RefreshCw/><span>Tore</span></button><button onClick={()=>add('addPlane')}><Plus/><span>Plaque</span></button></div>
+    <button className="wide-tool" onClick={()=>fileRef.current?.click()}><Upload size={16}/> Importer des fichiers</button><input ref={fileRef} type="file" multiple accept=".stl,.obj,.glb,.gltf,.ply,.fbx,.dae,.3mf" hidden onChange={importFile}/><div className="format-hint">STL · OBJ · PLY · GLB · GLTF · FBX · DAE · 3MF</div><div className="panel-separator"/><div className="panel-title">EXPORTER</div><div className="export-list"><button onClick={()=>exportAs('stl')}><Download size={15}/> STL <small>Impression</small></button><button onClick={()=>exportAs('obj')}><Download size={15}/> OBJ <small>Maillage</small></button><button onClick={()=>exportAs('ply')}><Download size={15}/> PLY <small>Nuage / mesh</small></button><button onClick={()=>exportAs('glb')}><Download size={15}/> GLB <small>Projet complet</small></button></div><button className="wide-tool save-project" onClick={saveProject}><Save size={15}/> Sauvegarder le projet (.glb)</button></>:<><div className="panel-separator"/><div className="panel-title">OBJETS DE LA SCÈNE</div><div className="scene-list">{sceneItems.length?sceneItems.map(o=><button key={o.id} onClick={()=>api.current?.selectById(o.id)} className={selected===o.name?'scene-row active':'scene-row'}><Box size={14}/><span>{o.name}</span></button>):<p className="empty-scene">Aucun objet. Ajoute ou importe un modèle.</p>}</div><button className="wide-tool" onClick={()=>{api.current?.clear();setNotice('Scène vidée');}}><Trash2 size={15}/> Vider la scène</button></>}
+    <div className="left-foot"><Sparkles size={15}/> Gratuit · Traitement local · Sans compte</div>
    </aside>
-   <section className="center-panel"><div className="canvas-toolbar"><div><span className="crumb">PROJET</span><strong>Sans titre</strong><span className="save-state"><i/> En local</span></div><div className="canvas-actions"><button title="Cadrer la scène" onClick={()=>api.current?.frame()}><Focus size={16}/></button><button title="Désélectionner" onClick={()=>api.current?.setSelection(null)}><MousePointer2 size={16}/></button><button title="Tout supprimer" onClick={()=>{api.current?.clear();setNotice('Scène vidée');}}><Trash2 size={16}/></button></div></div>
-    <Viewer apiRef={api} onSelection={setSelected} onObjects={setCount}/><div className="bottom-info"><span><i className="status-dot"/> {notice}</span><span>{count} objet{count>1?'s':''} <b>·</b> {selected}</span></div>
+   <section className="center-panel"><div className="canvas-toolbar"><div><span className="crumb">PROJET</span><strong>Mon espace 3D</strong><span className="save-state"><i/> Session locale</span></div><div className="canvas-actions"><button className={mode==='translate'?'tool-active':''} title="Déplacer" onClick={()=>setTool('translate')}><Move3D size={16}/></button><button className={mode==='rotate'?'tool-active':''} title="Tourner" onClick={()=>setTool('rotate')}><Rotate3D size={16}/></button><button className={mode==='scale'?'tool-active':''} title="Échelle" onClick={()=>setTool('scale')}><Scaling size={16}/></button><button title="Cadrer" onClick={()=>api.current?.frame()}><Focus size={16}/></button><button title="Supprimer la sélection" onClick={()=>api.current?.remove()}><Trash2 size={16}/></button></div></div>
+    <Viewer apiRef={api} onSelection={setSelected} onObjects={setCount} onScene={setSceneItems}/><div className="bottom-info"><span><i className="status-dot"/> {notice}</span><span>{count} objet{count>1?'s':''} <b>·</b> {selected}</span></div>
    </section>
-   <aside className="right-panel"><div className="right-tabs"><button className="selected"><WandSparkles size={15}/> Assistant</button><button onClick={()=>setNotice('Sélection : '+selected)}><Settings2 size={15}/> Propriétés</button></div>
-    <div className="assistant-intro"><div className="assistant-icon"><Sparkles size={20}/></div><div><b>Assistant NEXUS</b><small>Ton copilote de création 3D</small></div><span className="online">EN LIGNE</span></div>
+   <aside className="right-panel"><div className="right-tabs"><button className="selected"><WandSparkles size={15}/> Assistant</button><button onClick={()=>setTab('scene')}><Layers3 size={15}/> Scène</button></div>
+    <div className="assistant-intro"><div className="assistant-icon"><Sparkles size={20}/></div><div><b>NEXUS Studio</b><small>Outils de modélisation intégrés</small></div><span className="online">LOCAL</span></div>
+    <div className="capability-card"><b>Formats pris en charge</b><p>Import : STL, OBJ, PLY, GLB, GLTF, FBX, DAE, 3MF.</p><p>Export : STL, OBJ, PLY, GLB.</p><small>Les textures externes des projets GLTF/OBJ/FBX peuvent nécessiter leurs fichiers associés.</small></div>
     <div className="chat-log">{messages.map((m,i)=><div className={'message '+m.role} key={i}><div className="message-avatar">{m.role==='ai'?<Sparkles size={14}/>:<span>TOI</span>}</div><div className="message-body"><small>{m.role==='ai'?'NEXUS':'VOUS'}</small><p>{m.text}</p></div></div>)}</div>
-    <div className="suggestions"><small>ESSAIE PAR EXEMPLE</small><button onClick={()=>command('Crée un cube')}>Créer un cube</button><button onClick={()=>command('Crée une sphère')}>Créer une sphère</button><button onClick={()=>command('Mets la sélection en violet')}>Couleur violette</button></div>
-    <form className="chat-input" onSubmit={e=>{e.preventDefault();if(prompt.trim())command(prompt.trim());}}><input value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Décris ce que tu veux créer…"/><button type="submit" aria-label="Envoyer"><Send size={17}/></button></form><div className="assistant-note"><MessageSquare size={13}/> Assistant de commandes intégré · IA générative à venir</div>
+    <div className="suggestions"><small>COMMANDES RAPIDES</small><button onClick={()=>command('Crée un tore')}>Créer un tore</button><button onClick={()=>command('Crée une plaque')}>Créer une plaque</button><button onClick={()=>command('Tourne la sélection')}>Rotation</button></div>
+    <form className="chat-input" onSubmit={e=>{e.preventDefault();if(prompt.trim())command(prompt.trim());}}><input value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Commande : crée un cube…"/><button type="submit" aria-label="Envoyer"><Send size={17}/></button></form><div className="assistant-note"><MessageSquare size={13}/> Assistant de commandes local · pas une IA générative</div>
    </aside>
   </main>
  </div>;
