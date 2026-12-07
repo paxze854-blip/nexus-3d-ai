@@ -141,6 +141,7 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
     history: list[dict] = Field(default_factory=list, max_length=16)
     scene: list[dict] = Field(default_factory=list, max_length=100)
+    selected: dict = Field(default_factory=dict)
 
 
 @app.post("/chat")
@@ -159,7 +160,8 @@ def chat(request: ChatRequest):
         "Tu peux discuter, expliquer et conseiller. "
         "Utilise les fonctions uniquement pour les actions clairement demandées. "
         "Pour scale, value est un multiplicateur numérique comme 1.2; pour rotate, "
-        "value est un angle en degrés autour de Y; pour color, value est un hexadécimal #RRGGBB. "
+        "value est un angle exact en degrés autour de Y; pour color, value est un hexadécimal #RRGGBB. "
+        "La sélection courante et la liste des objets sont fournies dans le contexte : ne prétends pas connaître des objets absents. "
         "Pour delete, duplicate ou frame, value est une chaîne vide. "
         "Ne prétends jamais avoir modifié la scène sans appel de fonction."
     )
@@ -181,6 +183,36 @@ def chat(request: ChatRequest):
                     "additionalProperties": False,
                 },
             },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "move_selected",
+                "description": "Déplacer l'objet sélectionné selon les axes X, Y et Z, en unités de scène.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "x": {"type": "number", "description": "Déplacement sur X"},
+                        "y": {"type": "number", "description": "Déplacement sur Y"},
+                        "z": {"type": "number", "description": "Déplacement sur Z"}
+                    },
+                    "required": ["x", "y", "z"],
+                    "additionalProperties": False
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "rename_selected",
+                "description": "Renommer l'objet actuellement sélectionné.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 80}},
+                    "required": ["name"],
+                    "additionalProperties": False
+                }
+            }
         },
         {
             "type": "function",
@@ -261,6 +293,19 @@ def chat(request: ChatRequest):
             }:
                 actions.append({"type": "add", "shape": args["shape"]})
                 result_text = "Ajout demandé : " + args["shape"]
+            elif name == "move_selected":
+                try:
+                    xyz = [float(args.get(axis)) for axis in ("x", "y", "z")]
+                    if all(abs(v) <= 10000 for v in xyz):
+                        actions.append({"type": "move", "value": xyz})
+                        result_text = "Déplacement transmis."
+                except (TypeError, ValueError):
+                    pass
+            elif name == "rename_selected":
+                new_name = str(args.get("name", "")).strip()[:80]
+                if new_name:
+                    actions.append({"type": "rename", "value": new_name})
+                    result_text = "Renommage transmis."
             elif name == "transform_selected" and args.get("operation") in {
                 "scale", "rotate", "color", "delete", "duplicate", "frame"
             }:
