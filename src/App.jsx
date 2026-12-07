@@ -56,6 +56,8 @@ function Viewer({apiRef,onSelection,onObjects,onScene,onProperties,onHistory}){
    addCone:()=>add(new THREE.ConeGeometry(.9,1.8,48),'Cône'),
    addTorus:()=>add(new THREE.TorusGeometry(.8,.22,20,64),'Tore'),
    addPlane:()=>add(new THREE.BoxGeometry(2,.08,2),'Plaque'),
+   addVase:()=>{const p=[[0,0],[.28,0],[.48,.06],[.62,.24],[.72,.58],[.7,.92],[.59,1.18],[.4,1.38],[.29,1.58],[.3,1.78],[.36,1.82],[.25,1.82],[.22,1.64],[.33,1.43],[.52,1.18],[.62,.91],[.63,.59],[.53,.28],[.39,.14],[0,.14]].map(v=>new THREE.Vector2(v[0],v[1]));const g=new THREE.LatheGeometry(p,96);g.computeVertexNormals();add(g,'Vase Japandi');if(selected){selected.traverse(n=>{if(n.isMesh){const ms=Array.isArray(n.material)?n.material:[n.material];ms.forEach(m=>m.color?.set('#c9b99f'));}});publishProperties();pushHistory();}},
+   scaleSelected:factor=>{if(selected){selected.scale.multiplyScalar(factor);publishProperties();pushHistory();}},
    clear:()=>{if(!group.children.length)return;transform.detach();group.clear();select(null);onObjects(0);onScene([]);pushHistory();},
    duplicate:()=>{if(selected){const copy=selected.clone(true);copy.name=selected.name+' copie';copy.position.x+=1;group.add(copy);select(copy);onObjects(group.children.length);onScene(group.children.map(o=>({name:o.name,id:o.uuid})));pushHistory();}},
    remove:()=>{if(selected){transform.detach();group.remove(selected);/* Keep shared geometry and materials alive for undo history. */select(null);onObjects(group.children.length);onScene(group.children.map(o=>({name:o.name,id:o.uuid})));pushHistory();}},
@@ -81,19 +83,27 @@ export default function App(){
  const add=kind=>{api.current?.[kind]();setNotice('Objet ajouté à la scène');};
  const setTool=m=>{setMode(m);api.current?.mode(m);};
  useEffect(()=>{const key=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();api.current?.undo();}else if((e.ctrlKey||e.metaKey)&&(e.key.toLowerCase()==='y'||(e.shiftKey&&e.key.toLowerCase()==='z'))){e.preventDefault();api.current?.redo();}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[]);
- const command=raw=>{const s=raw.toLowerCase();let answer='Commandes disponibles : cube, sphère, cylindre, cône, tore, plaque, rotation, duplication, suppression, couleurs, cadrage.';
-  if(s.includes('cube')||s.includes('boîte')||s.includes('boite')){add('addCube');answer='Cube ajouté.';}
-  else if(s.includes('sphère')||s.includes('sphere')||s.includes('boule')){add('addSphere');answer='Sphère ajoutée.';}
+ const command=raw=>{
+  const s=raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  let answer='Je peux créer des formes, un vase Japandi, dupliquer, supprimer, colorer, tourner et redimensionner la sélection.';
+  if(s.includes('vase')||s.includes('pot')){api.current?.addVase();answer='Vase Japandi créé avec un profil creux en révolution.';}
+  else if(s.includes('cube')||s.includes('boite')){add('addCube');answer='Cube ajouté.';}
+  else if(s.includes('sphere')||s.includes('boule')){add('addSphere');answer='Sphère ajoutée.';}
   else if(s.includes('cylindre')){add('addCylinder');answer='Cylindre ajouté.';}
-  else if(s.includes('cône')||s.includes('cone')){add('addCone');answer='Cône ajouté.';}
+  else if(s.includes('cone')){add('addCone');answer='Cône ajouté.';}
   else if(s.includes('tore')||s.includes('anneau')){add('addTorus');answer='Tore ajouté.';}
-  else if(s.includes('plaque')){add('addPlane');answer='Plaque ajoutée.';}
-  else if(s.includes('tourne')||s.includes('rotation')){api.current?.rotate();answer='Rotation appliquée.';}
+  else if(s.includes('plaque')||s.includes('plan')){add('addPlane');answer='Plaque ajoutée.';}
+  else if(s.includes('agrand')||s.includes('gross')||s.includes('plus grand')){const m=s.match(/(\d+(?:[.,]\d+)?)\s*%/);const f=m?1+Number(m[1].replace(',','.'))/100:1.2;api.current?.scaleSelected(f);answer='Objet agrandi de '+Math.round((f-1)*100)+' %.';}
+  else if(s.includes('retrec')||s.includes('plus petit')||s.includes('reduis')){api.current?.scaleSelected(.8);answer='Objet réduit de 20 %.';}
+  else if(s.includes('tourne')||s.includes('rotation')){api.current?.rotate();answer='Rotation de 45° appliquée.';}
   else if(s.includes('duplique')||s.includes('copie')){api.current?.duplicate();answer='Copie créée.';}
   else if(s.includes('supprime')||s.includes('efface')){api.current?.remove();answer='Sélection supprimée.';}
-  else if(s.includes('violet')){api.current?.color('#8b7cff');answer='Couleur violette appliquée.';}
-  else if(s.includes('rouge')){api.current?.color('#ef6262');answer='Couleur rouge appliquée.';}
-  else if(s.includes('bleu')){api.current?.color('#529bff');answer='Couleur bleue appliquée.';}
+  else if(s.includes('beige')||s.includes('sable')){api.current?.color('#c9b99f');answer='Finition beige sable appliquée.';}
+  else if(s.includes('noir')){api.current?.color('#292725');answer='Noir charbon appliqué.';}
+  else if(s.includes('blanc')){api.current?.color('#f0eee8');answer='Blanc cassé appliqué.';}
+  else if(s.includes('violet')){api.current?.color('#8b7cff');answer='Violet appliqué.';}
+  else if(s.includes('rouge')){api.current?.color('#ef6262');answer='Rouge appliqué.';}
+  else if(s.includes('bleu')){api.current?.color('#529bff');answer='Bleu appliqué.';}
   else if(s.includes('cadr')){api.current?.frame();answer='Vue recadrée.';}
   setMessages(m=>[...m,{role:'user',text:raw},{role:'ai',text:answer}]);setPrompt('');
  };
@@ -184,8 +194,8 @@ export default function App(){
     <div className="ai-generator"><div className="ai-generator-title"><Sparkles size={16}/><b>IA · IMAGE VERS 3D</b><span>EXPÉRIMENTAL</span></div><p>Transforme une photo en maillage 3D avec TripoSR sur ton PC.</p><input ref={aiImageRef} type="file" accept="image/png,image/jpeg,image/webp,image/bmp" hidden onChange={e=>setAiImage(e.target.files?.[0]||null)}/><button className="ai-pick" onClick={()=>aiImageRef.current?.click()}><Upload size={15}/>{aiImage?aiImage.name:'Choisir une image'}</button><label className="ai-quality">Précision du maillage<select value={aiQuality} onChange={e=>setAiQuality(e.target.value)} disabled={aiBusy}><option value="rapide">Rapide · 128</option><option value="equilibre">Équilibré · 160</option><option value="detail">Détail · 192 (plus lent)</option></select></label><button className="ai-generate" disabled={!aiImage||aiBusy} onClick={generateFromImage}>{aiBusy?'Génération en cours…':'Générer le modèle 3D'}</button><small className="ai-status">{aiStatus}</small><small className="ai-disclaimer">Nécessite le serveur local démarré. GTX 1060 3 Go : calcul CPU lent, résultat plus simple que Meshy. Installation : dossier local-ai.</small></div>
     <div className="properties-panel"><div className="properties-heading"><b>PROPRIÉTÉS DE L'OBJET</b><span>{properties?'ACTIF':'—'}</span></div>{properties?<><label className="property-name">Nom<input value={properties.name} onChange={e=>api.current?.updateProperty('name',e.target.value)}/></label>{['position','rotation','scale'].map(key=><div className="property-group" key={key}><small>{key==='position'?'POSITION (m)':key==='rotation'?'ROTATION (°)':'ÉCHELLE'}</small><div className="xyz-fields">{['X','Y','Z'].map((axis,i)=><label key={axis}><i>{axis}</i><input type="number" step={key==='rotation'?1:.1} value={key==='rotation'?Number((properties[key][i]*180/Math.PI).toFixed(1)):Number(properties[key][i].toFixed(3))} onChange={e=>{const next=[...properties[key]];next[i]=key==='rotation'?Number(e.target.value)*Math.PI/180:Number(e.target.value);api.current?.updateProperty(key,next);}}/></label>)}</div></div>)}<label className="property-color">Couleur <input type="color" value={properties.color} onChange={e=>api.current?.updateProperty('color',e.target.value)}/></label></>:<p className="properties-empty">Sélectionne un objet pour modifier ses valeurs numériques.</p>}</div>
     <div className="chat-log">{messages.map((m,i)=><div className={'message '+m.role} key={i}><div className="message-avatar">{m.role==='ai'?<Sparkles size={14}/>:<span>TOI</span>}</div><div className="message-body"><small>{m.role==='ai'?'NEXUS':'VOUS'}</small><p>{m.text}</p></div></div>)}</div>
-    <div className="suggestions"><small>COMMANDES RAPIDES</small><button onClick={()=>command('Crée un tore')}>Créer un tore</button><button onClick={()=>command('Crée une plaque')}>Créer une plaque</button><button onClick={()=>command('Tourne la sélection')}>Rotation</button></div>
-    <form className="chat-input" onSubmit={e=>{e.preventDefault();if(prompt.trim())command(prompt.trim());}}><input value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Commande : crée un cube…"/><button type="submit" aria-label="Envoyer"><Send size={17}/></button></form><div className="assistant-note"><MessageSquare size={13}/> Assistant de commandes local · pas une IA générative</div>
+    <div className="suggestions"><small>COMMANDES RAPIDES</small><button onClick={()=>command('Crée un vase Japandi')}>Vase Japandi</button><button onClick={()=>command('Agrandis de 20 %')}>Agrandir 20 %</button><button onClick={()=>command('Applique une finition beige sable')}>Beige sable</button></div>
+    <form className="chat-input" onSubmit={e=>{e.preventDefault();if(prompt.trim())command(prompt.trim());}}><input value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Parle à NEXUS : crée un vase Japandi…"/><button type="submit" aria-label="Envoyer"><Send size={17}/></button></form><div className="assistant-note"><MessageSquare size={13}/> Assistant de modélisation local · commandes en français</div>
    </aside>
   </main>
  </div>;
