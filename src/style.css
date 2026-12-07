@@ -72,3 +72,16 @@
 .mesh-tools button{height:32px;border:1px solid #3b4661;border-radius:6px;background:#171f34;color:#c5cde0;font-size:10px}
 .mesh-tools button:hover{border-color:#887be0;color:#d5ceff}
 .mesh-tools small{font-size:8px;line-height:1.5;color:#7888a3}
+
+
+/* Texture maps, PBR and mesh cleanup */
+.pbr-controls,.mesh-tools{margin-top:12px;padding:10px;border:1px solid #2a3851;border-radius:8px;background:#101a2a;display:flex;flex-direction:column;gap:9px}
+.pbr-controls>b,.mesh-tools>b{font:8px 'DM Mono';letter-spacing:1px;color:#b9adff}
+.pbr-controls label{display:grid;grid-template-columns:1fr auto;gap:7px;color:#aab7ce;font-size:10px}
+.pbr-controls label span{font:9px 'DM Mono';color:#c8c0ff}
+.pbr-controls input[type=range]{grid-column:1/-1;width:100%;accent-color:#9182ff}
+.texture-upload{display:flex!important;flex-direction:column;gap:5px!important;padding-top:5px;border-top:1px solid #29344a}
+.texture-upload input{max-width:100%;font-size:9px;color:#8f9db6}
+.mesh-tools button{height:32px;border:1px solid #3b4661;border-radius:6px;background:#171f34;color:#c5cde0;font-size:10px}
+.mesh-tools button:hover{border-color:#887be0;color:#d5ceff}
+.mesh-tools small,.pbr-controls small{font-size:8px;line-height:1.5;color:#7888a3}
