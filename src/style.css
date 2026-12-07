@@ -57,3 +57,4 @@
 .ai-quality select{width:100%;min-height:34px;padding:7px 9px;border-radius:7px;border:1px solid #394765;background:#121c30;color:#e3eaff;font:inherit}
 .ai-quality select:disabled{opacity:.55}
 \n/* Assemblages rapides et commandes de cadrage */\n.preset-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 8px}.preset-grid button{min-height:31px;border:1px solid #343d5b;border-radius:6px;background:#151d31;color:#c4cce0;font-size:10px}.preset-grid button:hover{border-color:#887be2;background:#242044;color:#e3ddff}\n
+.left-panel{overflow-y:auto;overscroll-behavior:contain}.left-foot{flex-shrink:0}
