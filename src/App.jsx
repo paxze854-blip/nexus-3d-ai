@@ -76,7 +76,27 @@ function Viewer({apiRef,onSelection,onObjects,onScene,onProperties,onHistory}){
     {geometry:box(.14,2.4,.48),position:[.88,1.2,0],color:'#a97850'},
     ...[.08,.85,1.62,2.36].map(y=>({geometry:box(1.9,.12,.5),position:[0,y,0],color:'#bd9165'}))
    ]),
-   sofa:()=>addAssembly('Canapé contemporain',[\n    {geometry:box(2.2,.42,.92),position:[0,.58,0],color:'#75849c'},\n    {geometry:box(2.2,.82,.22),position:[0,1.08,-.36],color:'#687992'},\n    ...[-.98,.98].map(x=>({geometry:box(.22,.62,.92),position:[x,.78,0],color:'#53627a'})),\n    ...[-.62,0,.62].map(x=>({geometry:box(.62,.16,.72),position:[x,.88,.02],color:'#8d9bb0'})),\n    ...[-.86,.86].flatMap(x=>[-.32,.32].map(z=>({geometry:box(.09,.28,.09),position:[x,.14,z],color:'#403d43'})))\n   ]),\n   bed:()=>addAssembly('Lit contemporain',[\n    {geometry:box(2.2,.28,2.8),position:[0,.48,0],color:'#a88b75'},\n    {geometry:box(2.12,.22,2.65),position:[0,.72,.02],color:'#e4dfd5'},\n    {geometry:box(2.2,1.05,.16),position:[0,1.02,-1.34],color:'#806b5e'},\n    ...[-.58,.58].map(x=>({geometry:box(.78,.2,.52),position:[x,.94,-.82],color:'#f4f0e9'})),\n    ...[-.9,.9].flatMap(x=>[-1.15,1.15].map(z=>({geometry:box(.12,.42,.12),position:[x,.21,z],color:'#51483f'})))\n   ]),\n   plant:()=>addAssembly('Plante décorative',[\n    {geometry:cyl(.38,.48,.62),position:[0,.31,0],color:'#b77e58'},\n    {geometry:cyl(.045,.065,1.2),position:[0,1.18,0],color:'#477b54'},\n    ...Array.from({length:7},(_,i)=>{const a=i*Math.PI*2/7;return {geometry:new THREE.SphereGeometry(.28,20,16),position:[Math.cos(a)*.34,1.55+(i%2)*.13,Math.sin(a)*.34],color:i%2?'#5c9b68':'#78ad72'};}),\n    {geometry:new THREE.SphereGeometry(.3,20,16),position:[0,1.83,0],color:'#6da66f'}\n   ]),\n   robot:()=>addAssembly('Robot compagnon',[
+   sofa:()=>addAssembly('Canapé contemporain',[
+    {geometry:box(2.2,.42,.92),position:[0,.58,0],color:'#75849c'},
+    {geometry:box(2.2,.82,.22),position:[0,1.08,-.36],color:'#687992'},
+    ...[-.98,.98].map(x=>({geometry:box(.22,.62,.92),position:[x,.78,0],color:'#53627a'})),
+    ...[-.62,0,.62].map(x=>({geometry:box(.62,.16,.72),position:[x,.88,.02],color:'#8d9bb0'})),
+    ...[-.86,.86].flatMap(x=>[-.32,.32].map(z=>({geometry:box(.09,.28,.09),position:[x,.14,z],color:'#403d43'})))
+   ]),
+   bed:()=>addAssembly('Lit contemporain',[
+    {geometry:box(2.2,.28,2.8),position:[0,.48,0],color:'#a88b75'},
+    {geometry:box(2.12,.22,2.65),position:[0,.72,.02],color:'#e4dfd5'},
+    {geometry:box(2.2,1.05,.16),position:[0,1.02,-1.34],color:'#806b5e'},
+    ...[-.58,.58].map(x=>({geometry:box(.78,.2,.52),position:[x,.94,-.82],color:'#f4f0e9'})),
+    ...[-.9,.9].flatMap(x=>[-1.15,1.15].map(z=>({geometry:box(.12,.42,.12),position:[x,.21,z],color:'#51483f'})))
+   ]),
+   plant:()=>addAssembly('Plante décorative',[
+    {geometry:cyl(.38,.48,.62),position:[0,.31,0],color:'#b77e58'},
+    {geometry:cyl(.045,.065,1.2),position:[0,1.18,0],color:'#477b54'},
+    ...Array.from({length:7},(_,i)=>{const a=i*Math.PI*2/7;return {geometry:new THREE.SphereGeometry(.28,20,16),position:[Math.cos(a)*.34,1.55+(i%2)*.13,Math.sin(a)*.34],color:i%2?'#5c9b68':'#78ad72'};}),
+    {geometry:new THREE.SphereGeometry(.3,20,16),position:[0,1.83,0],color:'#6da66f'}
+   ]),
+   robot:()=>addAssembly('Robot compagnon',[
     {geometry:box(.82,1,.55),position:[0,1.25,0],color:'#657b9d'},
     {geometry:new THREE.SphereGeometry(.42,32,24),position:[0,2.05,0],color:'#91b8cb'},
     ...[-.62,.62].map(x=>({geometry:cyl(.12,.12,.8),position:[x,1.32,0],rotation:[0,0,x<0?-.22:.22],color:'#d5b875'})),
