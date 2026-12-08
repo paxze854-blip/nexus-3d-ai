@@ -67,6 +67,7 @@ app.add_middleware(
     ],
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
+    expose_headers=["X-NEXUS-Device", "X-NEXUS-Quality", "X-NEXUS-Mesh-Resolution"],
 )
 
 
