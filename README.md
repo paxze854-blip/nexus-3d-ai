@@ -73,15 +73,25 @@ Ces opérations ne constituent pas encore une réparation topologique complète 
 - Génération locale plus puissante : dépend du moteur choisi, de sa licence, de la mémoire vive et de la VRAM. Sur une GTX 1060 3 Go, TripoSR fonctionne en CPU dans cette configuration et reste limité en vitesse et en qualité.
 
 
-## Génération sur GPU distant gratuit (Google Colab)
+## Reconstruction multi-vues sur GPU distant
 
-Un notebook optimisé adapte la taille des chunks et la résolution à la VRAM du GPU attribué par Google Colab, sans utiliser la VRAM de la GTX 1060 locale : [Ouvrir le notebook NEXUS Colab](https://colab.research.google.com/github/paxze854-blip/nexus-3d-ai/blob/main/cloud-ai/NEXUS_Colab_GPU.ipynb).
+Pour reconstruire **un seul objet depuis plusieurs photos**, utilise le nouveau notebook COLMAP :
+[Ouvrir NEXUS Multi-Vues sur Google Colab](https://colab.research.google.com/github/paxze854-blip/nexus-3d-ai/blob/main/cloud-ai/NEXUS_MultiView_Colab.ipynb).
 
-1. Ouvrir le notebook et choisir **Exécution → Modifier le type d'exécution → GPU**.
-2. Exécuter les cellules dans l'ordre. Le notebook vérifie CUDA et la mémoire vidéo, puis choisit des réglages prudents.
-3. Envoyer une ou plusieurs images. Elles sont traitées successivement, dans des processus séparés pour libérer la mémoire.
-4. Télécharger l'archive ZIP, la décompresser, puis importer les fichiers GLB dans NEXUS via **Importer des fichiers**.
+1. Dans Colab, sélectionne **Exécution → Modifier le type d'exécution → GPU**.
+2. Exécute les cellules dans l'ordre.
+3. Envoie 20 à 60 photos du même objet, prises tout autour, avec 60–80 % de recouvrement.
+4. Le pipeline COLMAP estime les caméras, apparie les points, fusionne les profondeurs et crée un maillage Poisson.
+5. Télécharge le GLB final et importe-le dans NEXUS.
 
-Le notebook installe les dépendances depuis le fichier officiel TripoSR, vérifie le GPU, adapte les paramètres à la VRAM, vide le cache CUDA entre les images, retente une fois avec des paramètres plus légers après une erreur mémoire, contrôle le code de sortie et vérifie les GLB avant de les regrouper. Les photos sont traitées séparément : **ce n'est pas une reconstruction multi-vues fusionnée**. Le modèle TripoSR génère un GLB par image.
+Cette méthode est une **vraie reconstruction géométrique multi-vues**. Elle ne s'appuie pas sur TripoSR : le dépôt officiel TripoSR est conçu pour la reconstruction depuis une seule image. Le notebook TripoSR mono-image reste disponible [ici](https://colab.research.google.com/github/paxze854-blip/nexus-3d-ai/blob/main/cloud-ai/NEXUS_Colab_GPU.ipynb).
 
-**Limites :** l'accès gratuit au GPU Colab n'est ni garanti ni illimité ; le type de GPU et la durée des sessions varient selon Google et la disponibilité. Une erreur de mémoire peut encore nécessiter une résolution plus basse ou une nouvelle session. Colab est utilisé comme notebook de calcul interactif, pas comme serveur permanent. Consulte la [FAQ officielle Colab](https://research.google.com/colaboratory/faq.html).
+**Conseils de prise de vue :** objet immobile, lumière diffuse, fond stable, photos nettes, recouvrement important. Les surfaces brillantes, transparentes ou sans texture peuvent empêcher la reconstruction. Les parties jamais photographiées ne peuvent pas être retrouvées.
+
+**Autres ressources GPU gratuites :**
+- [Google Colab](https://colab.research.google.com/) : GPU gratuit possible, mais disponibilité et durée variables.
+- [Kaggle Notebooks](https://www.kaggle.com/code) : GPU gratuit possible, parfois avec file d'attente ; le notebook NEXUS doit être importé et les dépendances installées.
+- [Hugging Face ZeroGPU](https://huggingface.co/docs/hub/spaces-zerogpu) : utile pour tester des démos, mais quota quotidien gratuit court ; pas un serveur de calcul permanent.
+
+Aucun de ces services ne garantit un GPU puissant gratuit en continu. NEXUS ne peut pas détourner ou mutualiser des GPU sans autorisation : chaque calcul utilise une session et un quota attribués à ton compte.
+
