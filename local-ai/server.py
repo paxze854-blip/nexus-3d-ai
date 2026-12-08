@@ -5,6 +5,7 @@ import tempfile
 import json
 import urllib.error
 import urllib.request
+import shutil
 from io import BytesIO
 from pathlib import Path
 
@@ -26,6 +27,35 @@ QUALITY_PRESETS = {
     "ultra": {"mc_resolution": 256, "chunk_size": 128, "label": "Ultra (très lent)"},
 }
 CPU_THREADS = max(1, min(int(os.environ.get("NEXUS_CPU_THREADS", "0") or "0") or (os.cpu_count() or 4), 12))
+DEVICE_MODE = os.environ.get("NEXUS_DEVICE", "auto").strip().lower()
+if DEVICE_MODE not in {"auto", "cpu", "cuda"}:
+    DEVICE_MODE = "auto"
+
+
+def detect_accelerator():
+    try:
+        import torch
+        if torch.cuda.is_available():
+            props = torch.cuda.get_device_properties(0)
+            return {"cuda": True, "name": props.name,
+                    "vram_gb": round(props.total_memory / (1024 ** 3), 1),
+                    "torch": torch.__version__}
+        return {"cuda": False, "name": None, "vram_gb": 0, "torch": torch.__version__}
+    except Exception as exc:
+        return {"cuda": False, "name": None, "vram_gb": 0,
+                "torch": None, "error": str(exc)[:240]}
+
+
+def gpu_profile(vram_gb, quality):
+    requested = QUALITY_PRESETS[quality]
+    if vram_gb < 4:
+        return {"mc_resolution": min(requested["mc_resolution"], 128), "chunk_size": 128}
+    if vram_gb < 6:
+        return {"mc_resolution": min(requested["mc_resolution"], 160), "chunk_size": 256}
+    if vram_gb < 8:
+        return {"mc_resolution": min(requested["mc_resolution"], 192), "chunk_size": 512}
+    return {"mc_resolution": requested["mc_resolution"],
+            "chunk_size": min(requested["chunk_size"], 4096)}
 
 app = FastAPI(title="NEXUS local 3D AI", version="0.3.0")
 app.add_middleware(
@@ -51,12 +81,22 @@ def health():
         except Exception:
             checks[module] = False
     ready = run_script.exists() and all(checks.values())
+    accelerator = detect_accelerator()
+    if DEVICE_MODE == "cpu":
+        selected_device = "CPU (forcé)"
+    elif accelerator["cuda"]:
+        selected_device = "CUDA disponible — tentative GPU avec secours CPU"
+    else:
+        selected_device = "CPU (CUDA indisponible)"
     return {
         "ready": ready,
         "assistant": {"provider": "Groq" if os.environ.get("GROQ_API_KEY") else "local", "configured": bool(os.environ.get("GROQ_API_KEY"))},
         "engine": "TripoSR" if run_script.exists() else "not-installed",
-        "device": "CPU",
+        "device": selected_device,
+        "device_mode": DEVICE_MODE,
+        "gpu": accelerator,
         "cpu_threads": CPU_THREADS,
+        "gpu_note": "GTX 1060 3 Go : profil GPU réduit, puis secours CPU automatique si la VRAM manque." if accelerator["cuda"] and accelerator["vram_gb"] < 4 else None,
         "quality_presets": {
             key: {"resolution": value["mc_resolution"], "label": value["label"]}
             for key, value in QUALITY_PRESETS.items()
@@ -75,7 +115,7 @@ async def generate(
     if not (TRIPOSR_DIR / "run.py").exists():
         raise HTTPException(503, "TripoSR n'est pas installé. Consulte local-ai/INSTALLATION.md.")
     if quality not in QUALITY_PRESETS:
-        raise HTTPException(422, "Qualité inconnue. Choisis rapide, equilibre ou detail.")
+        raise HTTPException(422, "Qualité inconnue. Choisis rapide, equilibre, detail ou ultra.")
 
     suffix = Path(image.filename or "image.png").suffix.lower()
     if suffix not in {".png", ".jpg", ".jpeg", ".webp", ".bmp"}:
@@ -112,30 +152,63 @@ async def generate(
         except Exception as exc:
             raise HTTPException(415, "Image illisible ou non prise en charge : " + str(exc))
 
-        command = [
-            PYTHON, str(TRIPOSR_DIR / "run.py"), str(input_path),
-            "--device", "cpu",
-            "--chunk-size", str(preset["chunk_size"]),
-            "--mc-resolution", str(preset["mc_resolution"]),
-            "--model-save-format", "glb",
-            "--output-dir", str(output_dir),
-        ]
-        # Bound CPU thread count to avoid oversubscription on consumer PCs.
-        # Users can override it with NEXUS_CPU_THREADS in their environment.
+        accelerator = detect_accelerator()
+        use_cuda = DEVICE_MODE != "cpu" and accelerator["cuda"]
+        if DEVICE_MODE == "cuda" and not accelerator["cuda"]:
+            raise HTTPException(503, "Mode CUDA demandé mais aucun GPU NVIDIA compatible n'est détecté.")
+
+        def make_command(device, settings):
+            return [
+                PYTHON, str(TRIPOSR_DIR / "run.py"), str(input_path),
+                "--device", device,
+                "--chunk-size", str(settings["chunk_size"]),
+                "--mc-resolution", str(settings["mc_resolution"]),
+                "--model-save-format", "glb",
+                "--output-dir", str(output_dir),
+            ]
+
         child_env = os.environ.copy()
         for variable in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
             child_env[variable] = str(CPU_THREADS)
         child_env["OMP_WAIT_POLICY"] = "PASSIVE"
+        child_env.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+        used_device = "cpu"
+        used_settings = preset
         try:
-            result = subprocess.run(
-                command, cwd=str(TRIPOSR_DIR), capture_output=True,
-                text=True, timeout=7200, check=False, env=child_env,
-            )
+            if use_cuda:
+                used_settings = gpu_profile(accelerator["vram_gb"], quality)
+                gpu_result = subprocess.run(
+                    make_command("cuda:0", used_settings), cwd=str(TRIPOSR_DIR),
+                    capture_output=True, text=True, timeout=7200, check=False, env=child_env,
+                )
+                if gpu_result.returncode == 0:
+                    result = gpu_result
+                    used_device = "cuda:0"
+                else:
+                    # Remove partial GPU output, then transparently retry on CPU.
+                    shutil.rmtree(output_dir, ignore_errors=True)
+                    output_dir.mkdir(parents=True, exist_ok=True)
+                    cpu_result = subprocess.run(
+                        make_command("cpu", preset), cwd=str(TRIPOSR_DIR),
+                        capture_output=True, text=True, timeout=7200, check=False, env=child_env,
+                    )
+                    if cpu_result.returncode != 0:
+                        details = (cpu_result.stderr or cpu_result.stdout or gpu_result.stderr or gpu_result.stdout or "Erreur inconnue")[-3500:]
+                        raise HTTPException(500, "Échec GPU puis CPU : " + details)
+                    result = cpu_result
+                    used_device = "cpu (secours après échec GPU)"
+                    used_settings = preset
+            else:
+                result = subprocess.run(
+                    make_command("cpu", preset), cwd=str(TRIPOSR_DIR),
+                    capture_output=True, text=True, timeout=7200,
+                    check=False, env=child_env,
+                )
+                if result.returncode != 0:
+                    details = (result.stderr or result.stdout or "Erreur inconnue")[-3500:]
+                    raise HTTPException(500, "TripoSR a échoué : " + details)
         except subprocess.TimeoutExpired:
             raise HTTPException(504, "La génération a dépassé 120 minutes. Essaie le profil Rapide ou Équilibré.")
-        if result.returncode != 0:
-            details = (result.stderr or result.stdout or "Erreur inconnue")[-3500:]
-            raise HTTPException(500, "TripoSR a échoué : " + details)
 
         candidates = list(output_dir.rglob("mesh.glb"))
         if not candidates:
@@ -146,7 +219,8 @@ async def generate(
             headers={
                 "Content-Disposition": 'attachment; filename="nexus-ai.glb"',
                 "X-NEXUS-Quality": quality,
-                "X-NEXUS-Mesh-Resolution": str(preset["mc_resolution"]),
+                "X-NEXUS-Mesh-Resolution": str(used_settings["mc_resolution"]),
+                "X-NEXUS-Device": used_device,
                 "X-NEXUS-CPU-Threads": str(CPU_THREADS),
             },
         )
