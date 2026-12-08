@@ -21,7 +21,7 @@ NEXUS peut maintenant communiquer avec un moteur local **TripoSR** libre (licenc
 
 Le moteur tourne sur l'ordinateur de l'utilisateur : pas d'API Meshy, de crédits ni de service cloud payant. Le premier lancement télécharge les poids du modèle depuis Hugging Face. L'image envoyée au pont local est traitée sur le PC.
 
-**Limites matérielles importantes :** le README officiel TripoSR indique environ 6 Go de VRAM pour son réglage standard. Pour une GTX 1060 de 3 Go, NEXUS force le calcul CPU, réduit la taille des chunks et la résolution de maillage. Le calcul peut donc être très lent, utiliser beaucoup de RAM, ou échouer. La qualité est plus limitée que Meshy : une image unique ne révèle pas les faces cachées, et cette version produit un maillage avec couleurs de sommets, pas une texture PBR complète. Ce n'est pas une équivalence Meshy.
+**Limites matérielles importantes :** le réglage standard TripoSR demande environ 6 Go de VRAM. NEXUS détecte CUDA automatiquement ; sur une GTX 1060 3 Go, il tente un profil GPU très réduit, puis relance sur CPU si la mémoire vidéo ou l'exécution échoue. Le GPU peut donc ne pas apporter de gain sur cette carte. Le calcul CPU peut être très lent et utiliser beaucoup de RAM. La qualité reste limitée par le modèle et la photo : une image unique ne révèle pas les faces cachées. Ce n'est pas une équivalence Meshy.
 
 L'installation Windows est expérimentale : certaines dépendances natives de TripoSR peuvent nécessiter un environnement Linux/WSL2 et des outils de compilation. Aucun succès d'installation sur le PC de l'utilisateur n'est présumé.
 
@@ -75,13 +75,13 @@ Ces opérations ne constituent pas encore une réparation topologique complète 
 
 ## Génération sur GPU distant gratuit (Google Colab)
 
-Un notebook optimisé permet d'exécuter TripoSR sur le GPU attribué par Google Colab, sans utiliser la VRAM de la GTX 1060 locale : [Ouvrir le notebook NEXUS Colab](https://colab.research.google.com/github/paxze854-blip/nexus-3d-ai/blob/main/cloud-ai/NEXUS_Colab_GPU.ipynb).
+Un notebook optimisé adapte la taille des chunks et la résolution à la VRAM du GPU attribué par Google Colab, sans utiliser la VRAM de la GTX 1060 locale : [Ouvrir le notebook NEXUS Colab](https://colab.research.google.com/github/paxze854-blip/nexus-3d-ai/blob/main/cloud-ai/NEXUS_Colab_GPU.ipynb).
 
 1. Ouvrir le notebook et choisir **Exécution → Modifier le type d'exécution → GPU**.
 2. Exécuter les cellules dans l'ordre. Le notebook vérifie CUDA et la mémoire vidéo, puis choisit des réglages prudents.
 3. Envoyer une ou plusieurs images. Elles sont traitées successivement, dans des processus séparés pour libérer la mémoire.
 4. Télécharger l'archive ZIP, la décompresser, puis importer les fichiers GLB dans NEXUS via **Importer des fichiers**.
 
-Le notebook installe les dépendances depuis le fichier officiel TripoSR, vérifie le GPU, contrôle le code de sortie de chaque génération et vérifie que les GLB ont bien été créés avant de les regrouper. Les photos sont traitées séparément : **ce n'est pas une reconstruction multi-vues fusionnée**. Le modèle TripoSR génère un GLB par image.
+Le notebook installe les dépendances depuis le fichier officiel TripoSR, vérifie le GPU, adapte les paramètres à la VRAM, vide le cache CUDA entre les images, retente une fois avec des paramètres plus légers après une erreur mémoire, contrôle le code de sortie et vérifie les GLB avant de les regrouper. Les photos sont traitées séparément : **ce n'est pas une reconstruction multi-vues fusionnée**. Le modèle TripoSR génère un GLB par image.
 
 **Limites :** l'accès gratuit au GPU Colab n'est ni garanti ni illimité ; le type de GPU et la durée des sessions varient selon Google et la disponibilité. Une erreur de mémoire peut encore nécessiter une résolution plus basse ou une nouvelle session. Colab est utilisé comme notebook de calcul interactif, pas comme serveur permanent. Consulte la [FAQ officielle Colab](https://research.google.com/colaboratory/faq.html).
