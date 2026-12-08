@@ -22,8 +22,10 @@ PYTHON = sys.executable
 QUALITY_PRESETS = {
     "rapide": {"mc_resolution": 128, "chunk_size": 512, "label": "Rapide"},
     "equilibre": {"mc_resolution": 160, "chunk_size": 384, "label": "Équilibré"},
-    "detail": {"mc_resolution": 192, "chunk_size": 256, "label": "Détail"},
+    "detail": {"mc_resolution": 192, "chunk_size": 256, "label": "Détaillé"},
+    "ultra": {"mc_resolution": 256, "chunk_size": 128, "label": "Ultra (très lent)"},
 }
+CPU_THREADS = max(1, min(int(os.environ.get("NEXUS_CPU_THREADS", "0") or "0") or (os.cpu_count() or 4), 12))
 
 app = FastAPI(title="NEXUS local 3D AI", version="0.3.0")
 app.add_middleware(
@@ -54,6 +56,7 @@ def health():
         "assistant": {"provider": "Groq" if os.environ.get("GROQ_API_KEY") else "local", "configured": bool(os.environ.get("GROQ_API_KEY"))},
         "engine": "TripoSR" if run_script.exists() else "not-installed",
         "device": "CPU",
+        "cpu_threads": CPU_THREADS,
         "quality_presets": {
             key: {"resolution": value["mc_resolution"], "label": value["label"]}
             for key, value in QUALITY_PRESETS.items()
@@ -81,8 +84,8 @@ async def generate(
     payload = await image.read()
     if not payload:
         raise HTTPException(400, "Le fichier image est vide.")
-    if len(payload) > 12 * 1024 * 1024:
-        raise HTTPException(413, "Image trop volumineuse (limite 12 Mo).")
+    if len(payload) > 20 * 1024 * 1024:
+        raise HTTPException(413, "Image trop volumineuse (limite 20 Mo).")
 
     preset = QUALITY_PRESETS[quality]
     with tempfile.TemporaryDirectory(prefix="nexus3d_") as tmp:
@@ -93,6 +96,10 @@ async def generate(
         try:
             with Image.open(BytesIO(payload)) as source:
                 source = ImageOps.exif_transpose(source)
+                if source.width * source.height > 40_000_000:
+                    raise ValueError("Image trop grande : limite 40 mégapixels.")
+                # Preserve the complete subject; avoid aggressive crops that remove extremities.
+                # TripoSR performs its own foreground processing after this normalization.
                 # Composite transparency on neutral white so the model receives a valid RGB image.
                 if source.mode in ("RGBA", "LA") or "transparency" in source.info:
                     rgba = source.convert("RGBA")
@@ -100,7 +107,7 @@ async def generate(
                     source = Image.alpha_composite(background, rgba).convert("RGB")
                 else:
                     source = source.convert("RGB")
-                source.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+                source.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
                 source.save(input_path, format="PNG", optimize=True)
         except Exception as exc:
             raise HTTPException(415, "Image illisible ou non prise en charge : " + str(exc))
@@ -113,13 +120,19 @@ async def generate(
             "--model-save-format", "glb",
             "--output-dir", str(output_dir),
         ]
+        # Bound CPU thread count to avoid oversubscription on consumer PCs.
+        # Users can override it with NEXUS_CPU_THREADS in their environment.
+        child_env = os.environ.copy()
+        for variable in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+            child_env[variable] = str(CPU_THREADS)
+        child_env["OMP_WAIT_POLICY"] = "PASSIVE"
         try:
             result = subprocess.run(
                 command, cwd=str(TRIPOSR_DIR), capture_output=True,
-                text=True, timeout=3600, check=False,
+                text=True, timeout=7200, check=False, env=child_env,
             )
         except subprocess.TimeoutExpired:
-            raise HTTPException(504, "La génération a dépassé 60 minutes. Essaie le profil Rapide.")
+            raise HTTPException(504, "La génération a dépassé 120 minutes. Essaie le profil Rapide ou Équilibré.")
         if result.returncode != 0:
             details = (result.stderr or result.stdout or "Erreur inconnue")[-3500:]
             raise HTTPException(500, "TripoSR a échoué : " + details)
@@ -134,6 +147,7 @@ async def generate(
                 "Content-Disposition": 'attachment; filename="nexus-ai.glb"',
                 "X-NEXUS-Quality": quality,
                 "X-NEXUS-Mesh-Resolution": str(preset["mc_resolution"]),
+                "X-NEXUS-CPU-Threads": str(CPU_THREADS),
             },
         )
 
