@@ -4,20 +4,20 @@ NEXUS utilise ici **TripoSR**, un modèle libre (licence MIT) qui reconstruit un
 
 ## Important pour ton PC
 
-Ta GTX 1060 dispose de 3 Go de VRAM. Le dépôt officiel TripoSR indique environ 6 Go de VRAM pour son réglage standard. Cette intégration force donc le **CPU**, avec un petit chunk et une résolution de maillage réduite pour limiter les besoins mémoire. Cela peut être très lent, demander beaucoup de RAM et échouer selon la mémoire disponible. Le résultat ne sera pas automatiquement aussi détaillé ou texturé que Meshy. Il s'agit d'une première intégration expérimentale, pas d'une promesse de performances.
+Ta GTX 1060 dispose de 3 Go de VRAM. Le dépôt officiel TripoSR indique environ 6 Go de VRAM pour son réglage standard. Le mode standard reste compatible CPU. Le serveur détecte maintenant CUDA automatiquement : si PyTorch CUDA et `torchmcubes` compilé CUDA sont installés, NEXUS tente un profil GPU réduit (chunk 128, résolution maximale 128 sur moins de 4 Go), puis relance sur CPU si le GPU échoue. Sur 3 Go, le modèle peut toujours dépasser la VRAM ; le GPU n'est donc pas garanti plus rapide. Le calcul CPU peut être très lent, demander beaucoup de RAM et échouer selon la mémoire disponible. Le résultat ne sera pas automatiquement aussi détaillé ou texturé que Meshy.
 
 Le modèle pré-entraîné est téléchargé automatiquement au premier lancement par Hugging Face et peut occuper plusieurs Go sur le disque. Il faut une connexion Internet pour cette première récupération. Le moteur local ne sera accessible que lorsque le serveur tourne sur ton PC.
 
 ## Installation Windows 10
 
 1. Installe **Python 3.10 x64** et **Git for Windows**.
-2. Double-clique sur `INSTALLER_IA.bat` dans ce dossier.
-3. Laisse l'installation se terminer. La compilation de certaines dépendances natives peut échouer sur Windows selon les outils C++ installés.
+2. Double-clique sur `INSTALLER_IA.bat` dans ce dossier pour installer la version CPU compatible.
+3. (Optionnel) Pour tenter le GPU NVIDIA, installe d'abord CUDA Toolkit 12.x avec l'intégration Visual Studio et vérifie que `nvcc --version` fonctionne dans une nouvelle fenêtre CMD. Puis lance `INSTALLER_GPU.bat`. Ce script remplace PyTorch CPU par PyTorch CUDA et compile `torchmcubes` pour l'architecture 6.1 de la GTX 1060. La compilation peut échouer selon le pilote, le compilateur Visual Studio et le Toolkit.
 4. Double-clique sur `DEMARRER_IA.bat`.
 5. Garde la fenêtre noire ouverte pendant l'utilisation.
 6. Ouvre NEXUS dans ton navigateur, choisis une image dans la section « IA image vers 3D », puis lance la génération.
 
-Si l'installation de `torchmcubes` ou `xatlas` échoue, ce paquet TripoSR n'est pas prêt sur cette configuration Windows. Il faudra passer par WSL2/Linux ou une autre machine compatible ; ne télécharge pas de fichiers d'installation provenant de sites inconnus.
+Si l'installation de `torchmcubes` ou `xatlas` échoue, le moteur n'est pas prêt. Tu peux revenir au mode CPU en relançant `INSTALLER_IA.bat`, ou utiliser le notebook Google Colab sur un GPU distant. Télécharge CUDA Toolkit uniquement depuis le site officiel NVIDIA.
 
 ## Qualité d'entrée
 
@@ -28,10 +28,11 @@ Si l'installation de `torchmcubes` ou `xatlas` échoue, ce paquet TripoSR n'est 
 
 ## Profils de génération
 
-Le panneau IA propose trois profils de maillage :
+Le panneau IA propose quatre profils de maillage :
 - **Rapide (128)** : le plus léger, recommandé pour vérifier le fonctionnement.
 - **Équilibré (160)** : compromis entre finesse et temps de calcul.
-- **Détail (192)** : maillage plus dense, mais nettement plus lent et plus exigeant en mémoire CPU.
+- **Détail (192)** : maillage plus dense, mais nettement plus lent et plus exigeant en mémoire.
+- **Ultra (256)** : maillage très dense, à réserver aux machines ayant assez de RAM et de temps.
 
 Ces profils augmentent la résolution d'extraction du maillage ; ils ne créent pas de détails absents de la photo et ne changent pas les limites intrinsèques du modèle.
 
@@ -39,7 +40,7 @@ Ces profils augmentent la résolution d'extraction du maillage ; ils ne créent 
 
 - Image unique vers maillage 3D ; ce n'est pas une reconstruction photogrammétrique multi-vues.
 - Le mode intégré utilise les couleurs de sommets par défaut ; pas de texture PBR Meshy.
-- Résolution de maillage réduite (128) pour privilégier la compatibilité CPU.
+- Résolution et chunk automatiquement réduits selon le GPU détecté ; secours CPU en cas d'échec CUDA.
 - Pas de génération texte-vers-3D, pas de garantie de maillage étanche ou directement imprimable.
 - Le serveur écoute uniquement sur `127.0.0.1`, pas sur le réseau local.
 - Le code source et les poids suivent les licences propres à TripoSR et à ses dépendances. Voir https://github.com/VAST-AI-Research/TripoSR.
