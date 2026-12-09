@@ -122,7 +122,8 @@ async def generate(
     if suffix not in {".png", ".jpg", ".jpeg", ".webp", ".bmp"}:
         raise HTTPException(415, "Formats acceptés : PNG, JPG, WEBP ou BMP.")
 
-    payload = await image.read()
+    # Lire au maximum 1 octet au-delà de la limite pour éviter de charger un upload arbitrairement gros en RAM.
+    payload = await image.read(20 * 1024 * 1024 + 1)
     if not payload:
         raise HTTPException(400, "Le fichier image est vide.")
     if len(payload) > 20 * 1024 * 1024:
@@ -214,8 +215,14 @@ async def generate(
         candidates = list(output_dir.rglob("mesh.glb"))
         if not candidates:
             raise HTTPException(500, "Le moteur n'a pas produit de fichier GLB.")
+        glb_path = candidates[0]
+        if not glb_path.is_file() or glb_path.stat().st_size < 12:
+            raise HTTPException(500, "Le fichier GLB produit est vide ou tronqué.")
+        with glb_path.open("rb") as glb_file:
+            if glb_file.read(4) != b"glTF":
+                raise HTTPException(500, "Le fichier produit ne possède pas une signature GLB valide.")
         return Response(
-            content=candidates[0].read_bytes(),
+            content=glb_path.read_bytes(),
             media_type="model/gltf-binary",
             headers={
                 "Content-Disposition": 'attachment; filename="nexus-ai.glb"',
