@@ -10,14 +10,15 @@ Le modèle pré-entraîné est téléchargé automatiquement au premier lancemen
 
 ## Installation Windows 10
 
-1. Installe **Python 3.10 x64** et **Git for Windows**.
-2. Double-clique sur `INSTALLER_IA.bat` dans ce dossier pour installer la version CPU compatible.
-3. (Optionnel) Pour tenter le GPU NVIDIA, installe d'abord CUDA Toolkit 12.x avec l'intégration Visual Studio et vérifie que `nvcc --version` fonctionne dans une nouvelle fenêtre CMD. Puis lance `INSTALLER_GPU.bat`. Ce script remplace PyTorch CPU par PyTorch CUDA et compile `torchmcubes` pour l'architecture 6.1 de la GTX 1060. La compilation peut échouer selon le pilote, le compilateur Visual Studio et le Toolkit.
+1. Installe **Python 3.10 x64**, **Git for Windows** et **Visual Studio Build Tools** avec la charge de travail « Développement Desktop en C++ » (compilateur MSVC et Windows SDK). `torchmcubes` est une extension native qui doit être compilée.
+2. Double-clique sur `INSTALLER_IA.bat` pour installer PyTorch CPU, les dépendances TripoSR et compiler `torchmcubes` avec CMake/pybind11. Laisse la fenêtre ouverte jusqu'au message de fin.
+3. (Optionnel) Pour tenter le GPU NVIDIA, installe CUDA Toolkit 12.4 compatible avec le pilote NVIDIA, vérifie que `nvcc --version` fonctionne dans une nouvelle fenêtre CMD, puis lance `INSTALLER_GPU.bat`. Ce script remplace PyTorch CPU par PyTorch CUDA 12.4 et recompile `torchmcubes` pour l'architecture 6.1 de la GTX 1060. La compilation peut échouer selon le pilote, MSVC et le Toolkit ; le GPU n'est pas garanti sur 3 Go de VRAM.
 4. Double-clique sur `DEMARRER_IA.bat`.
 5. Garde la fenêtre noire ouverte pendant l'utilisation.
-6. Ouvre NEXUS dans ton navigateur, choisis une image dans la section « IA image vers 3D », puis lance la génération.
+6. Ouvre `http://127.0.0.1:7861/health`. Vérifie que `ready` vaut `true` et que les dépendances sont à `true` dans `checks`.
+7. Ouvre NEXUS dans ton navigateur, choisis une image dans la section « IA image vers 3D », puis lance la génération.
 
-Si l'installation de `torchmcubes` ou `xatlas` échoue, le moteur n'est pas prêt. Tu peux revenir au mode CPU en relançant `INSTALLER_IA.bat`, ou utiliser le notebook Google Colab sur un GPU distant. Télécharge CUDA Toolkit uniquement depuis le site officiel NVIDIA.
+Si l'installation de `torchmcubes` ou `xatlas` échoue, le moteur n'est pas prêt. Consulte d'abord l'erreur de compilation : vérifie MSVC, le Windows SDK, CMake et le Toolkit si tu utilises CUDA. Tu peux revenir au mode CPU en relançant `INSTALLER_IA.bat`, ou utiliser le notebook Google Colab sur un GPU distant. Télécharge CUDA Toolkit uniquement depuis le site officiel NVIDIA.
 
 ## Qualité d'entrée
 
