@@ -56,5 +56,22 @@ class GPUProfileTests(unittest.TestCase):
             gpu_profile(8.0, "unknown")
 
 
+
+class WindowsInstallerTests(unittest.TestCase):
+    def test_cpu_installer_builds_and_checks_native_extension(self):
+        installer = (SERVER.parent / "INSTALLER_IA.bat").read_text(encoding="utf-8")
+        self.assertIn("--no-build-isolation", installer)
+        self.assertIn("pybind11_DIR", installer)
+        self.assertIn("from torchmcubes import marching_cubes", installer)
+        self.assertIn("import xatlas, rembg, onnxruntime", installer)
+
+    def test_cuda_installer_configures_architecture_and_build_tools(self):
+        installer = (SERVER.parent / "INSTALLER_GPU.bat").read_text(encoding="utf-8")
+        self.assertIn("TORCH_CUDA_ARCH_LIST=6.1", installer)
+        self.assertIn("--no-build-isolation", installer)
+        self.assertIn("pybind11_DIR", installer)
+        self.assertIn("torch.cuda.is_available()", installer)
+
+
 if __name__ == "__main__":
     unittest.main()
