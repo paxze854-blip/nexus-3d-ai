@@ -45,6 +45,10 @@ Voir [local-ai/INSTALLATION.md](local-ai/INSTALLATION.md). Le serveur écoute un
 ## Déploiement
 GitHub Actions compile et publie le frontend sur GitHub Pages. GitHub Pages n'exécute pas le moteur IA : le serveur local doit tourner sur le PC.
 
+## Vérifications automatiques
+
+À chaque push et pull request, GitHub Actions vérifie le JSON et la syntaxe Python des notebooks Colab, puis compile le frontend Vite. Ces contrôles sont statiques : ils ne lancent pas COLMAP, TripoSR ni une session GPU Colab. Une exécution réelle sur GPU reste nécessaire pour confirmer les dépendances natives, les temps de calcul et la qualité du maillage.
+
 Site : https://paxze854-blip.github.io/nexus-3d-ai/
 
 ## Technologies et licences
